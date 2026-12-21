@@ -61,7 +61,7 @@ These rules apply to every AI tool (Claude Code, OpenCode, Codex, Cursor…) and
 - CI tracks budgets: idle RAM, idle wake-ups, boot time, core disk size, package count. A regression needs an explicit justification in the PR.
 
 ## 8. UX
-- **No hard-coded user-facing string**: everything goes through Fluent (`.ftl`, English + French).
+- **No hard-coded user-facing string**: everything goes through Fluent (`.ftl`, English + French). Machine-readable output is not translated: `--json` keys and values, and `--version` when it prints only the program name and version.
 - Installer: one question per screen, a default for each, one-line explanation, **nothing executed before the summary**, resumable, drivable with `--answers`.
 - CLI: `--json` output where useful, documented exit codes, `--dry-run` and confirmation for anything destructive, snapshot before anything that changes the system.
 - Fast, keyboard-first, one consistent theme everywhere; no "dev tool" look.
@@ -81,3 +81,4 @@ These rules apply to every AI tool (Claude Code, OpenCode, Codex, Cursor…) and
 | Date | Change | Reason |
 |---|---|---|
 | 2026-12-17 | Initial version | — |
+| 2026-12-21 | §8: machine-readable output (`--json`, bare `--version`) is exempt from Fluent | it is not prose; `kailos --version` ships in lot 1, before Fluent (SPEC-0003) |
