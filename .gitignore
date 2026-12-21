@@ -1,0 +1,9 @@
+# Local
+.claude/settings.local.json
+*.log
+# Banc de test
+lab/images/
+lab/overlays/
+lab/out/
+# Contexte IA privé du mainteneur
+CLAUDE.local.md
