@@ -10,3 +10,4 @@ lab/out/
 CLAUDE.local.md
 # Pre-commit snapshots left behind by a killed hook
 .kailos-precommit-*/
+.kailos-metrics.*/

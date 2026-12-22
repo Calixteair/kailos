@@ -1,4 +1,4 @@
-# Parses every Mermaid diagram of docs/architecture/ with the official mermaid-cli image.
+# Parses every Mermaid diagram of docs/architecture/ and docs/process/ with the official mermaid-cli image.
 # Same rules as ci.yml: `pull_request` only, read-only token, no secret.
 name: mermaid
 

@@ -23,10 +23,10 @@ setup() {
 }
 
 # verifies: SPEC-0001/AC-6
-@test "no workflow references secrets" {
+@test "no workflow references secrets in any form" {
     local f
     for f in "$wf"/*.yml; do
-        run bash -c "sed 's/[[:space:]]*#.*\$//' '$f' | grep -nE 'secrets\\.|secrets:|secrets\\['"
+        run bash -c "sed 's/[[:space:]]*#.*\$//' '$f' | grep -nw 'secrets'"
         assert_failure || fail "secret reference in $f"
     done
 }
@@ -37,12 +37,16 @@ strip_comments() {
 }
 
 # verifies: SPEC-0001/AC-6
-@test "top-level permissions are exactly contents: read" {
-    local f block
+@test "top-level permissions are read scopes only and include contents: read" {
+    local f block line
     for f in "$wf"/*.yml; do
-        block="$(strip_comments "$f" | awk '/^permissions:/{p=1;print;next} p&&/^[^[:space:]]/{p=0} p&&NF{print}')"
-        [[ "$block" == $'permissions:\n  contents: read' ]] \
-            || fail "permissions of $f is not exactly 'contents: read': $block"
+        block="$(strip_comments "$f" | awk '/^permissions:/{p=1;next} p&&/^[^[:space:]]/{p=0} p&&NF{print}')"
+        [[ "$block" == *$'  contents: read'* || "$block" == '  contents: read' ]] \
+            || fail "$f: permissions lack 'contents: read': $block"
+        while IFS= read -r line; do
+            [[ "$line" =~ ^[[:space:]]{2}[a-z-]+:[[:space:]]read$ ]] \
+                || fail "$f: permission is not a plain '<scope>: read': $line"
+        done <<<"$block"
     done
 }
 

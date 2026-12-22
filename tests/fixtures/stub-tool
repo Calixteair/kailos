@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Stand-in for cargo, bats, shellcheck and gitleaks in the ci-local tests.
+# Stand-in for cargo (including `cargo run -p kailos-spec`), bats, shellcheck and
+# gitleaks in the ci-local tests.
 # Logs "<tool> <args>" to $STUB_LOG and fails when that line starts with
 # $STUB_FAIL.
 set -euo pipefail

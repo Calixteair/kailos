@@ -1,0 +1,80 @@
+# Method gates (SPEC-0002): spec header, ADRs, citations, `Spec:` field and
+# `spec-approved` label of the pull request. `pull_request` only, read-only
+# token, no secret. The token is given to the single step that calls `gh api`,
+# before any code of the pull request runs.
+name: pr-gates
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+concurrency:
+  group: pr-gates-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # First step after the checkout: nothing from the pull request has run yet,
+      # so it cannot replace `gh` or `jq` nor read the token. Labels and body are
+      # read fresh (the event payload can be stale on a re-run). Written inside
+      # .git/: visible in the container, never tracked.
+      - name: Write event.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/pulls/$PR_NUMBER" \
+            --jq '{number, body, labels: [.labels[].name]}' > "$RUNNER_TEMP/pr.json"
+          gh api --paginate "repos/$REPO/issues/$PR_NUMBER/events?per_page=100" \
+            --jq '.[] | select(.event == "labeled" or .event == "unlabeled")
+                  | {event, label: .label.name, actor: .actor.login, created_at}' > "$RUNNER_TEMP/events.json"
+          jq --slurpfile events "$RUNNER_TEMP/events.json" '. + {label_events: $events}' \
+            "$RUNNER_TEMP/pr.json" > .git/event.json
+
+      - name: Install just
+        run: sudo apt-get update && sudo apt-get install -y just
+
+      # Rolling Arch base: rebuild the image at least once a week.
+      - name: Compute image cache key
+        id: week
+        run: echo "iso=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore kailos-dev image
+        id: image-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kailos-dev.tar
+          key: kailos-dev-${{ hashFiles('tools/dev/Containerfile', 'rust-toolchain.toml') }}-${{ steps.week.outputs.iso }}
+
+      - name: Load or build kailos-dev image
+        env:
+          IMAGE_TAR: ${{ runner.temp }}/kailos-dev.tar
+          CACHE_HIT: ${{ steps.image-cache.outputs.cache-hit }}
+        run: |
+          if [[ "$CACHE_HIT" == true ]]; then
+            podman load --input "$IMAGE_TAR"
+          else
+            tools/dev/run.sh --build
+            podman save --output "$IMAGE_TAR" \
+              "$(podman images --format '{{.Repository}}:{{.Tag}}' localhost/kailos-dev | head -n 1)"
+          fi
+
+      # HEAD is the merge commit GitHub built: its first parent is the exact tip
+      # of the base branch it was merged with (`base.sha` can be older).
+      - name: Check the method gates
+        run: tools/dev/run.sh cargo run -q -p kailos-spec -- check --base HEAD^1 --pr .git/event.json --strict

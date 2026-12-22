@@ -1,6 +1,6 @@
 ---
 spec: SPEC-0002
-status: draft        # draft | approved (gate 2, maintainer only)
+status: approved     # draft | approved (gate 2, maintainer only)
 updated: 2026-12-22
 ---
 
@@ -68,9 +68,11 @@ GitHub data never enters the Rust code through the network: the workflow and `to
 | `crates/kailos-spec/{Cargo.toml,src/*.rs}` | new | `main`, `header`, `spec`, `ears`, `citations`, `adr`, `diff`, `pr`, `matrix`, `metrics`, `report` |
 | `crates/kailos-spec/tests/**` | new | integration tests on fixture repositories (`tests/fixtures/`) |
 | `Cargo.lock` | edit | `serde`, `serde_json` (Q-A) |
-| `justfile` | edit | `spec-check`, `spec-new`, `metrics`; `spec-check` added to `_ci-local` |
+| `justfile` | edit | `spec-check`, `spec-matrix`, `spec-new`, `metrics`; `spec-check` added to `_ci-local` |
 | `tools/fetch-pr-data.sh` | new | `gh api` → JSON files |
+| `tools/dev/Containerfile`, `.gitignore` | edit | `jq`, for the hook tests; temporary metrics directory |
 | `.github/workflows/pr-gates.yml` | new | |
+| `.github/workflows/mermaid.yml` | edit | comment: `docs/process/` diagrams are checked too |
 | `.github/pull_request_template.md`, `.github/MAINTAINERS` | new | |
 | `.claude/settings.json`, `.claude/hooks/spec-gate.sh` | new | |
 | `.claude/skills/*/SKILL.md` | new | seven skills |
@@ -78,7 +80,7 @@ GitHub data never enters the Rust code through the network: the workflow and `to
 | `docs/traceability.md` | new | generated |
 | `AGENTS.md` | edit | amendment: `C-n` IDs, skills, links, §8 dev tools |
 | `README.md`, `CHANGELOG.md` | edit | contributing steps, changelog entry |
-| `tests/ci/workflows.bats` | edit | read-only scopes instead of exactly `contents: read` |
+| `tests/ci/workflows.bats`, `tests/ci/ci-local.bats`, `tests/ci/deny.bats`, `tests/fixtures/stub-tool` | edit | read-only scopes instead of exactly `contents: read`; `spec-check` in the expected order |
 | `tests/method/*.bats` | new | hook, skills, process guide, workflow |
 
 More than ten files, but one subject; the spec was approved with this size (its Q8 already moved the ADR migration out).

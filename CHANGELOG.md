@@ -14,3 +14,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pre-commit and pre-push hooks.
 - Stage 2 CI.
 - Public architecture overview in `docs/architecture/`.
+- Spec-driven method tooling: `kailos-spec`, `just spec-check`, pull request gates, agent hook, skills and `docs/process/`.
