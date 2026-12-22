@@ -1,7 +1,7 @@
 ---
 id: SPEC-0001
 title: Repository skeleton and minimal CI
-status: planned
+status: implemented
 tier: T2
 author: calixteair
 created: 2026-12-17

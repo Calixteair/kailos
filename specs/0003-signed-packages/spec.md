@@ -5,8 +5,8 @@ status: approved
 tier: T2
 author: calixteair
 created: 2026-12-17
-updated: 2026-12-21
-adrs: []
+updated: 2026-12-22
+adrs: [ADR-0004]
 supersedes: null
 superseded_by: null
 ---

@@ -28,4 +28,4 @@ Notes:
 - [ ] `just spec-check` passes, traceability matrix regenerated (tool arrives with SPEC-0002: skipped for this spec)
 - [x] Fresh-context review done (two passes), blocker and should-fix findings fixed; remaining nits listed in the PR
 - [x] Docs, changelog and affected `docs/architecture/` diagrams updated
-- [ ] Spec status set to `implemented` after merge
+- [x] Spec status set to `implemented` after merge
