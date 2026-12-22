@@ -21,6 +21,27 @@ clippy:
 test:
     {{run}} bash -c 'cargo test --workspace && bats -r tests/'
 
+# Check specs, ADRs, citations and the traceability matrix; diff rules against origin/main when it exists.
+spec-check:
+    {{run}} bash -c 'base=(); if git rev-parse --verify --quiet "origin/main^{commit}" >/dev/null; then base=(--base origin/main); fi; cargo run -q -p kailos-spec -- check "${base[@]}" && cargo run -q -p kailos-spec -- matrix --check'
+
+# Regenerate docs/traceability.md.
+spec-matrix:
+    {{run}} cargo run -q -p kailos-spec -- matrix
+
+# Create a spec skeleton: just spec-new <slug>.
+spec-new slug:
+    {{run}} cargo run -q -p kailos-spec -- new {{quote(slug)}}
+
+# Regenerate docs/process/metrics.md. GitHub data is fetched on the host (needs gh and its login).
+metrics:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir="$(mktemp -d .kailos-metrics.XXXXXX)"
+    trap 'rm -rf "$dir"' EXIT
+    tools/fetch-pr-data.sh "$dir"
+    {{run}} cargo run -q -p kailos-spec -- metrics --data "$dir"
+
 # Shellcheck every shell file (*.sh, *.bats, .githooks/*).
 shellcheck:
     {{run}} tools/shellcheck.sh
@@ -39,7 +60,8 @@ links:
 
 # Parse every Mermaid block of docs/architecture (host + podman, not kailos-dev).
 mermaid:
-    tools/check-mermaid.sh
+    tools/check-mermaid.sh docs/architecture
+    tools/check-mermaid.sh docs/process
 
 # Run all checks in order, stop at the first failure.
 ci-local:
@@ -49,7 +71,7 @@ ci-local:
 _ci-local:
     #!/usr/bin/env bash
     set -euo pipefail
-    for check in fmt-check clippy test shellcheck deny secrets links; do
+    for check in fmt-check clippy test spec-check shellcheck deny secrets links; do
         echo "==> $check"
         if ! just "$check"; then
             echo "ci-local: FAILED: $check" >&2

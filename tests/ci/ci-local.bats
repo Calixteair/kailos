@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# SPEC-0001 AC-4: `just ci-local` runs the eight checks in order and stops at
+# SPEC-0001 AC-4: `just ci-local` runs the checks in order and stops at
 # the first failure. cargo, bats, shellcheck and gitleaks are stubs (logged in
 # $STUB_LOG) so the real suites are not rerun recursively; the link check is real.
 
@@ -30,31 +30,35 @@ ci_local() {
 }
 
 
-# verifies: SPEC-0001/AC-4
+# verifies: SPEC-0001/AC-4, SPEC-0002/AC-14
 @test "clean run executes the eight checks in order and prints OK" {
     ci_local
     assert_success
     assert_output --partial "ci-local: OK"
-    assert_output --regexp "==> fmt-check.*==> clippy.*==> test.*==> shellcheck.*==> deny.*==> secrets.*==> links"
+    assert_output --regexp "==> fmt-check.*==> clippy.*==> test.*==> spec-check.*==> shellcheck.*==> deny.*==> secrets.*==> links"
     run cat "$STUB_LOG"
     assert_line --index 0 --partial "cargo fmt --all --check"
     assert_line --index 1 --partial "cargo clippy --workspace --all-targets -- -D warnings"
     assert_line --index 2 "cargo test --workspace"
     assert_line --index 3 --partial "bats -r tests/"
-    assert_line --index 4 --partial "shellcheck"
-    assert_line --index 5 "cargo deny check"
-    assert_line --index 6 --partial "gitleaks git"
+    assert_line --index 4 "cargo run -q -p kailos-spec -- check"
+    assert_line --index 5 "cargo run -q -p kailos-spec -- matrix --check"
+    assert_line --index 6 --partial "shellcheck"
+    assert_line --index 7 "cargo deny check"
+    assert_line --index 8 --partial "gitleaks git"
 }
 
-# verifies: SPEC-0001/AC-4
+# verifies: SPEC-0001/AC-4, SPEC-0002/AC-14
 @test "failure of each stubbed check is named, exits non-zero and stops the run" {
     local case_ stubfail name later
     # "<stub line prefix>|<check name>|<first check that must not run>"
     for case_ in \
         "cargo fmt|fmt-check|clippy" \
         "cargo clippy|clippy|test" \
-        "cargo test|test|shellcheck" \
-        "bats|test|shellcheck" \
+        "cargo test|test|spec-check" \
+        "bats|test|spec-check" \
+        "cargo run -q -p kailos-spec -- check|spec-check|shellcheck" \
+        "cargo run -q -p kailos-spec -- matrix|spec-check|shellcheck" \
         "shellcheck|shellcheck|deny" \
         "cargo deny|deny|secrets" \
         "gitleaks|secrets|links"; do

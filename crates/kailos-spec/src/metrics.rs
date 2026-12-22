@@ -1,0 +1,188 @@
+//! `metrics --data <dir>`: duration and correction loops per spec (AC-13),
+//! from pull request data fetched beforehand by `tools/fetch-pr-data.sh`.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use serde::Deserialize;
+
+use crate::date;
+use crate::error::{Error, Result};
+use crate::pr::{self, Field, Value};
+use crate::repo::Repo;
+use crate::report::clean_short;
+use crate::spec;
+
+/// Repository path of the generated file.
+pub const METRICS_PATH: &str = "docs/process/metrics.md";
+
+/// File read inside the data directory.
+const DATA_FILE: &str = "pulls.json";
+
+#[derive(Debug, Deserialize)]
+struct Commit {
+    date: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct Review {
+    state: String,
+}
+
+/// A merged pull request, as written by `tools/fetch-pr-data.sh`.
+#[derive(Debug, Deserialize)]
+struct Pull {
+    number: u64,
+    #[serde(default)]
+    body: Option<String>,
+    merged_at: String,
+    commits: Vec<Commit>,
+    reviews: Vec<Review>,
+    failed_runs: u64,
+}
+
+/// A pull request with its dates parsed (seconds since the epoch).
+struct Merged {
+    number: u64,
+    specs: Vec<u32>,
+    first_commit: Option<i64>,
+    merged: i64,
+    loops: u64,
+}
+
+fn timestamp(value: &str, number: u64, field: &str) -> Result<i64> {
+    date::parse_rfc3339(value).ok_or_else(|| {
+        Error::Data(format!(
+            "{DATA_FILE}: pull request #{number}: field `{field}` is not an RFC 3339 UTC timestamp (`{}`)",
+            clean_short(value, 40)
+        ))
+    })
+}
+
+/// Numbers of the specs the `Spec:` line of the pull request names.
+fn named_specs(pull: &Pull) -> Vec<u32> {
+    match pr::spec_field(pull.body.as_deref()) {
+        Field::Values(values) => values
+            .into_iter()
+            .filter_map(|v| match v {
+                Value::Spec(n) => Some(n),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Parse the dates and the `Spec:` line of one pull request.
+fn merged(pull: &Pull) -> Result<Merged> {
+    let mut first_commit = None;
+    for (i, commit) in pull.commits.iter().enumerate() {
+        let secs = timestamp(&commit.date, pull.number, &format!("commits[{i}].date"))?;
+        first_commit = Some(first_commit.map_or(secs, |f: i64| f.min(secs)));
+    }
+    let changes = pull
+        .reviews
+        .iter()
+        .filter(|r| r.state == "CHANGES_REQUESTED")
+        .count();
+    Ok(Merged {
+        number: pull.number,
+        specs: named_specs(pull),
+        first_commit,
+        merged: timestamp(&pull.merged_at, pull.number, "merged_at")?,
+        loops: u64::try_from(changes)
+            .unwrap_or(u64::MAX)
+            .saturating_add(pull.failed_runs),
+    })
+}
+
+/// Read `<dir>/pulls.json`.
+fn load(dir: &Path) -> Result<Vec<Merged>> {
+    let path = dir.join(DATA_FILE);
+    let text = fs::read_to_string(&path).map_err(|e| Error::io(path.display().to_string(), e))?;
+    let pulls: Vec<Pull> =
+        serde_json::from_str(&text).map_err(|e| Error::Data(format!("{}: {e}", path.display())))?;
+    pulls.iter().map(merged).collect()
+}
+
+/// Totals of one spec over the pull requests that name it.
+#[derive(Default)]
+struct Totals {
+    pulls: Vec<u64>,
+    first_commit: Option<i64>,
+    last_merge: i64,
+    loops: u64,
+}
+
+fn totals_per_spec(pulls: &[Merged], existing: &[u32]) -> BTreeMap<u32, Totals> {
+    let mut map: BTreeMap<u32, Totals> = BTreeMap::new();
+    for pull in pulls {
+        for number in pull.specs.iter().filter(|n| existing.contains(n)) {
+            let totals = map.entry(*number).or_default();
+            if !totals.pulls.contains(&pull.number) {
+                totals.pulls.push(pull.number);
+                totals.loops = totals.loops.saturating_add(pull.loops);
+            }
+            totals.first_commit = match (totals.first_commit, pull.first_commit) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (a, b) => a.or(b),
+            };
+            totals.last_merge = totals.last_merge.max(pull.merged);
+        }
+    }
+    map
+}
+
+/// `3 d 4 h`, from first commit to last merge.
+fn duration(from: i64, to: i64) -> String {
+    let secs = (to - from).max(0);
+    format!("{} d {} h", secs / 86_400, secs % 86_400 / 3600)
+}
+
+fn row(number: u32, totals: &Totals) -> String {
+    let mut pulls = totals.pulls.clone();
+    pulls.sort_unstable();
+    let pulls: Vec<String> = pulls.iter().map(|n| format!("#{n}")).collect();
+    let (first, span) = match totals.first_commit {
+        Some(f) => (date::format_datetime(f), duration(f, totals.last_merge)),
+        None => ("—".to_owned(), "—".to_owned()),
+    };
+    format!(
+        "| SPEC-{number:04} | {} | {first} | {} | {span} | {} |\n",
+        pulls.join(", "),
+        date::format_datetime(totals.last_merge),
+        totals.loops
+    )
+}
+
+/// Render the whole file.
+fn render(totals: &BTreeMap<u32, Totals>) -> String {
+    let mut out = String::from(
+        "<!-- generated by kailos-spec metrics, do not edit -->\n\n# Method metrics\n\n\
+         Per spec: the merged pull requests whose `Spec:` line names it, the date of the first commit, \
+         the date of the last merge (UTC), the duration between the two and the correction loops. \
+         Correction loops are the reviews that requested changes plus the failed workflow runs on \
+         the commits of those pull requests. A pull request naming several specs counts for each \
+         of them. Only specs that exist and are named by at least one merged pull request appear; \
+         data comes from git and GitHub pull requests only.\n\n",
+    );
+    if totals.is_empty() {
+        out.push_str("No merged pull request names a spec yet.\n");
+        return out;
+    }
+    out.push_str(
+        "| Spec | Pull requests | First commit | Last merge | Duration | Correction loops |\n|---|---|---|---|---|---|\n",
+    );
+    for (number, spec_totals) in totals {
+        out.push_str(&row(*number, spec_totals));
+    }
+    out
+}
+
+/// `metrics`: read the data directory and write [`METRICS_PATH`].
+pub fn write(repo: &Repo, data: &Path) -> Result<()> {
+    let pulls = load(data)?;
+    let existing: Vec<u32> = spec::load_all(repo)?.iter().map(|s| s.number).collect();
+    repo.write(METRICS_PATH, &render(&totals_per_spec(&pulls, &existing)))
+}

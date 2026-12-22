@@ -1,7 +1,7 @@
 ---
 id: SPEC-0003
 title: Signed pacman packages and test repository
-status: approved
+status: planned
 tier: T2
 author: calixteair
 created: 2026-12-17

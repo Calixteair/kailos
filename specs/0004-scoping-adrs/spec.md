@@ -1,11 +1,11 @@
 ---
 id: SPEC-0004
 title: Migrate scoping decisions to ADRs
-status: approved
+status: planned
 tier: T2
 author: calixteair
 created: 2026-12-18
-updated: 2026-12-21
+updated: 2026-12-22
 adrs: []
 supersedes: null
 superseded_by: null

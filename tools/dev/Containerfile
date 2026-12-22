@@ -3,7 +3,7 @@
 FROM docker.io/library/archlinux:latest
 
 RUN pacman -Syu --noconfirm --needed \
-        git just rustup gcc cargo-deny shellcheck \
+        git just rustup gcc cargo-deny shellcheck jq \
         bats bats-assert bats-support gitleaks \
     && pacman -Scc --noconfirm \
     && rm -rf /var/lib/pacman/sync/* /var/cache/pacman/pkg/*
