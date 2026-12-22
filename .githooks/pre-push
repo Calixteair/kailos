@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# pre-push: block a push whose outgoing commits and tags contain an entry of the
+# private forbidden-strings list (kept outside the repository). Pure Bash + git.
+#
+# List: ${XDG_CONFIG_HOME:-$HOME/.config}/kailos-dev/forbidden-strings, one
+# fixed string per line, case-insensitive; blank lines and `#` comments ignored.
+# A missing list only warns (contributors have none; CI runs gitleaks for all).
+# Checked: file contents (binary files included), symlink targets, file paths,
+# commit metadata and annotated tag messages. The matched entry is never echoed: only commit,
+# file and line are reported. Any git error blocks the push (fail closed).
+set -euo pipefail
+# UTF-8 locale so that case-insensitive matching also folds accented letters.
+export LC_ALL=C.UTF-8
+
+zero="0000000000000000000000000000000000000000"
+list="${XDG_CONFIG_HOME:-$HOME/.config}/kailos-dev/forbidden-strings"
+remote_name="${1:-}"
+blocked=0
+
+if [[ -e "$list" && ! -f "$list" ]]; then
+    echo "pre-push: error: $list is not a regular file; push blocked" >&2
+    exit 1
+fi
+if [[ ! -r "$list" ]]; then
+    echo "pre-push: warning: no forbidden-strings list at $list, check skipped" >&2
+    exit 0
+fi
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+patterns="$work/patterns"
+# A blank pattern would match every line, so drop blank and comment lines.
+grep -v -e '^[[:space:]]*$' -e '^[[:space:]]*#' "$list" >"$patterns" || true
+if [[ ! -s "$patterns" ]]; then
+    echo "pre-push: warning: forbidden-strings list is empty, check skipped" >&2
+    exit 0
+fi
+
+die() {
+    echo "pre-push: error: $*; push blocked" >&2
+    exit 1
+}
+
+report() {
+    echo "pre-push: forbidden string in $1" >&2
+    blocked=1
+}
+
+# Succeed when stdin matches an entry; any grep error blocks the push.
+has_hit() {
+    local rc=0
+    grep -q -F -i -f "$patterns" || rc=$?
+    ((rc <= 1)) || die "grep failed (exit $rc)"
+    return "$rc"
+}
+
+# git grep for the entries into file $1 with extra arguments; exit 1 is "no match".
+git_grep() {
+    local out="$1" rc=0
+    shift
+    git --literal-pathspecs grep --no-color -F -i -z -f "$patterns" "$@" >"$out" || rc=$?
+    ((rc <= 1)) || die "git grep failed (exit $rc)"
+}
+
+# Print the outgoing commits for one pre-push stdin line. When the remote sha is
+# unknown locally (remote advanced elsewhere), fall back to "not on this remote".
+outgoing_commits() {
+    local local_sha="$1" remote_sha="$2"
+    if [[ "$remote_sha" != "$zero" ]] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+        git rev-list "$remote_sha..$local_sha"
+    else
+        git rev-list "$local_sha" --not --remotes="$remote_name"
+    fi
+}
+
+# Report hits in one batch of files ($3...) at commit $1 (short sha $2).
+scan_batch() {
+    local commit="$1" short="$2" file line
+    local -A seen=()
+    shift 2
+    git_grep "$work/text" -I -n "$commit" -- "$@"
+    # Records: "<commit>:<file>\0<line>\0<text>\n".
+    while IFS= read -r -d '' file && IFS= read -r -d '' line && IFS= read -r _; do
+        file="${file#"$commit":}"
+        seen["$file"]=1
+        report "commit $short: $file:$line"
+    done <"$work/text"
+    git_grep "$work/files" -a -l "$commit" -- "$@"
+    while IFS= read -r -d '' file; do
+        file="${file#"$commit":}"
+        if [[ -z "${seen["$file"]:-}" ]]; then
+            report "commit $short: $file: binary file matches"
+        fi
+    done <"$work/files"
+}
+
+# Check the paths and the contents of the files changed by a commit.
+check_files() {
+    local commit="$1" short="$2" path i
+    local -a files=()
+    # -m: merge commits list the files changed against each parent.
+    git diff-tree -m -r --root --no-commit-id --name-only --diff-filter=d -z "$commit" |
+        sort -zu >"$work/paths" || die "cannot list the files of commit $short"
+    mapfile -d '' files <"$work/paths"
+    ((${#files[@]} > 0)) || return 0
+    grep -z -F -i -f "$patterns" "$work/paths" >"$work/pathhits" || [[ $? -eq 1 ]] ||
+        die "grep failed on the paths of commit $short"
+    while IFS= read -r -d '' path; do
+        report "commit $short: path $path"
+    done <"$work/pathhits"
+    for ((i = 0; i < ${#files[@]}; i += 200)); do
+        scan_batch "$commit" "$short" "${files[@]:i:200}"
+    done
+    check_symlinks "$commit" "$short" "${files[@]}"
+}
+
+# git grep skips symlinks (mode 120000): check their targets ($3...) directly.
+check_symlinks() {
+    local commit="$1" short="$2" mode _type blob path
+    shift 2
+    git --literal-pathspecs ls-tree -r -z "$commit" -- "$@" >"$work/tree" ||
+        die "cannot list the tree of commit $short"
+    while IFS=$' \t' read -r -d '' mode _type blob path; do
+        [[ "$mode" == 120000 ]] || continue
+        if git cat-file blob "$blob" | has_hit; then
+            report "commit $short: symlink $path"
+        fi
+    done <"$work/tree"
+}
+
+check_commit() {
+    local commit="$1" short meta
+    short="$(git rev-parse --short "$commit")" || die "cannot resolve commit $commit"
+    meta="$(git show -s --format='%an%n%ae%n%cn%n%ce%n%B' "$commit")" ||
+        die "cannot read commit $short"
+    if has_hit <<<"$meta"; then report "commit $short: commit metadata"; fi
+    check_files "$commit" "$short"
+}
+
+# Check the message and tagger of an annotated tag object.
+check_tag() {
+    local sha="$1" type body
+    type="$(git cat-file -t "$sha")" || die "cannot read object $sha"
+    [[ "$type" == tag ]] || return 0
+    body="$(git cat-file tag "$sha")" || die "cannot read tag $sha"
+    if has_hit <<<"$body"; then
+        report "tag $(git rev-parse --short "$sha"): tag metadata"
+    fi
+}
+
+main() {
+    local local_sha remote_sha commits commit
+    while read -r _ local_sha _ remote_sha; do
+        [[ "$local_sha" != "$zero" ]] || continue
+        commits="$(outgoing_commits "$local_sha" "$remote_sha")" ||
+            die "cannot list the commits to push for $local_sha"
+        check_tag "$local_sha"
+        while IFS= read -r commit; do
+            [[ -z "$commit" ]] || check_commit "$commit"
+        done <<<"$commits"
+    done
+    return "$blocked"
+}
+
+main "$@"

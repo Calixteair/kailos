@@ -1,0 +1,56 @@
+# Stage 2 of the CI: the same checks as `just ci-local`, in the same kailos-dev
+# image. Untrusted code from forks runs with a read-only token and no secret:
+# the trigger is `pull_request`, never the privileged variant.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the secret scan reads the full history
+          persist-credentials: false
+
+      - name: Install just
+        run: sudo apt-get update && sudo apt-get install -y just
+
+      # Rolling Arch base: rebuild the image at least once a week.
+      - name: Compute image cache key
+        id: week
+        run: echo "iso=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore kailos-dev image
+        id: image-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kailos-dev.tar
+          key: kailos-dev-${{ hashFiles('tools/dev/Containerfile', 'rust-toolchain.toml') }}-${{ steps.week.outputs.iso }}
+
+      - name: Load or build kailos-dev image
+        env:
+          IMAGE_TAR: ${{ runner.temp }}/kailos-dev.tar
+        run: |
+          if [[ "${{ steps.image-cache.outputs.cache-hit }}" == true ]]; then
+            podman load --input "$IMAGE_TAR"
+          else
+            tools/dev/run.sh --build
+            podman save --output "$IMAGE_TAR" \
+              "$(podman images --format '{{.Repository}}:{{.Tag}}' localhost/kailos-dev | head -n 1)"
+          fi
+
+      - name: Run all checks
+        run: just ci-local

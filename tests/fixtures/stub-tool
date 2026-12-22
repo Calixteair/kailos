@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Stand-in for cargo, bats, shellcheck and gitleaks in the ci-local tests.
+# Logs "<tool> <args>" to $STUB_LOG and fails when that line starts with
+# $STUB_FAIL.
+set -euo pipefail
+line="$(basename "$0") $*"
+echo "$line" >>"$STUB_LOG"
+if [[ -n "${STUB_FAIL:-}" && "$line" == "$STUB_FAIL"* ]]; then
+    exit 1
+fi

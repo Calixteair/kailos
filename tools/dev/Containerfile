@@ -1,0 +1,26 @@
+# kailos-dev: the one Arch toolbox every check runs in (locally and in CI).
+# Build context is the repository root (see tools/dev/run.sh).
+FROM docker.io/library/archlinux:latest
+
+RUN pacman -Syu --noconfirm --needed \
+        git just rustup gcc cargo-deny shellcheck \
+        bats bats-assert bats-support gitleaks \
+    && pacman -Scc --noconfirm \
+    && rm -rf /var/lib/pacman/sync/* /var/cache/pacman/pkg/*
+
+# Toolchain pinned by rust-toolchain.toml, installed system-wide so the image is
+# self-contained. Only the registry/git cache lives in a volume.
+ENV RUSTUP_HOME=/opt/rustup \
+    CARGO_HOME=/opt/cargo \
+    CARGO_TARGET_DIR=/cache/target \
+    KAILOS_DEV_CONTAINER=1
+WORKDIR /opt/toolchain
+COPY rust-toolchain.toml ./
+RUN rustup toolchain install \
+    && rustup default "$(rustup show active-toolchain | cut -d' ' -f1)" \
+    && mkdir -p /opt/cargo/registry /opt/cargo/git /cache/target
+
+# The container is throwaway and the mounted repository belongs to the host user.
+RUN git config --system --add safe.directory '*'
+
+WORKDIR /work

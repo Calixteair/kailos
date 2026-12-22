@@ -1,9 +1,12 @@
 # Local
 .claude/settings.local.json
 *.log
-# Banc de test
+/target/
+# Test bench
 lab/images/
 lab/overlays/
 lab/out/
-# Contexte IA privé du mainteneur
+# Maintainer's private AI context
 CLAUDE.local.md
+# Pre-commit snapshots left behind by a killed hook
+.kailos-precommit-*/

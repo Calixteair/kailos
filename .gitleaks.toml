@@ -1,0 +1,3 @@
+# Default gitleaks rules. Tests build fake secrets at runtime, so no allowlist.
+[extend]
+useDefault = true
