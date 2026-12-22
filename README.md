@@ -11,13 +11,18 @@ A modular Hyprland environment installed on top of Arch Linux and CachyOS: a lig
 - Works offline, without any AI or subscription; the agent is a module.
 
 ## Status
-Early development (phase P1). Nothing is installable yet. Work is driven by specifications: see `specs/`.
+Pre-alpha (phase P1). Nothing is installable yet. Work is driven by specifications: see `specs/`.
 
 ## Install
 Not available yet. kailOS will ship as signed pacman packages.
 
 ## Contributing
-Read `AGENTS.md` first: it holds the rules for every contributor, human or AI. Features start from an approved specification in `specs/`.
+Read [`AGENTS.md`](AGENTS.md) first: it holds the rules for every contributor, human or AI. Features start from an approved specification in `specs/`. The architecture is described in [`docs/architecture/README.md`](docs/architecture/README.md).
+
+Prerequisites: `git`, `just` and `podman`. Every check runs in the `kailos-dev` Arch image through rootless podman.
+
+- `just hooks` enables the pre-commit and pre-push hooks.
+- `just ci-local` runs every check; it must pass before you push.
 
 ## License
-Dual-licensed under MIT OR Apache-2.0, at your option.
+Dual-licensed under MIT OR Apache-2.0, at your option: see [`LICENSE-MIT`](LICENSE-MIT) and [`LICENSE-APACHE`](LICENSE-APACHE).

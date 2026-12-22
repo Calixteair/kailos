@@ -1,7 +1,7 @@
 ---
 spec: SPEC-0001
-status: draft        # draft | approved (gate 2, maintainer only)
-updated: 2026-12-21
+status: approved     # draft | approved (gate 2, maintainer only)
+updated: 2026-12-22
 ---
 
 # Plan — SPEC-0001
@@ -38,7 +38,7 @@ The maintainer's machine runs Ubuntu until P3, while every check targets Arch (p
 ### CI stage 2 (`.github/workflows/ci.yml`)
 - Triggers: `pull_request` and `push` on `main`. **Never `pull_request_target`.** Top-level `permissions: contents: read`; no `secrets.` reference anywhere.
 - Job `checks`: builds or pulls `kailos-dev`, runs `just ci-local` without the VM part, with `fetch-depth: 0` for gitleaks.
-- Job `mermaid`: runs only when `docs/**` changes.
+- Workflow `mermaid.yml` (separate file, so the `paths` filter applies): runs only when `docs/**` or the Mermaid tooling changes.
 
 ### Workspace and layout
 - Virtual workspace `Cargo.toml` (edition 2024, `resolver = "3"`, shared `[workspace.lints]` denying `unwrap_used`, `expect_used` and `unsafe_code` outside tests).
@@ -55,14 +55,14 @@ The maintainer's machine runs Ubuntu until P3, while every check targets Arch (p
 | `LICENSE-MIT`, `LICENSE-APACHE` | new | standard texts, copyright "kailOS contributors" |
 | `README.md` | edit | already matches AC-2; licence section links the files |
 | `CHANGELOG.md` | new | Keep a Changelog format, `Unreleased` section |
-| `Cargo.toml`, `rust-toolchain.toml`, `deny.toml`, `rustfmt.toml` | new | |
+| `Cargo.toml`, `rust-toolchain.toml`, `deny.toml`, `rustfmt.toml`, `clippy.toml` | new | `clippy.toml` allows `unwrap`/`expect` in tests only |
 | `crates/kailos/{Cargo.toml,src/main.rs}` | new | `--version` only |
 | `core/README.md`, `modules/README.md`, `installer/README.md` | new | |
 | `justfile` | new | |
 | `tools/dev/Containerfile`, `tools/dev/run.sh` | new | `run.sh` = podman wrapper used by `just` |
-| `tools/check-links.sh`, `tools/check-mermaid.sh` | new | |
+| `tools/check-links.sh`, `tools/check-mermaid.sh`, `tools/shellcheck.sh`, `tools/precommit-checks.sh` | new | the last two are helpers shared by `just` and the pre-commit hook |
 | `.githooks/pre-commit`, `.githooks/pre-push` | new | |
-| `.github/workflows/ci.yml` | new | |
+| `.github/workflows/ci.yml`, `.github/workflows/mermaid.yml` | new | |
 | `.gitleaks.toml` | new | default rules + allowlist for test fixtures |
 | `docs/architecture/{README,overview,kailosd,modules,install,updates,ci}.md` | new | Q-C |
 | `tests/repo/*.bats`, `tests/hooks/*.bats`, `tests/ci/*.bats`, `tests/fixtures/` | new | |
@@ -90,7 +90,7 @@ About 25 files, mostly short configuration; the code is in the hooks and two scr
 | AC-1 | bats | `tests/repo/layout.bats` — required files and directories exist |
 | AC-2 | bats | `tests/repo/readme.bats` — five headings present, in order |
 | AC-3 | command | `just clippy` exits 0 in CI on a clean checkout |
-| AC-4 | bats | `tests/ci/ci-local.bats` — one case per check: a fixture copy breaks that check, `just ci-local` exits non-zero and names it; a clean copy exits 0 |
+| AC-4 | bats | `tests/ci/ci-local.bats` — real `just ci-local` with stub tools: order of the eight checks, each failure named, later checks skipped, clean run exits 0 (stubs avoid re-running bats recursively); real failures are covered by `tests/ci/deny.bats`, `tests/ci/secrets.bats`, `tests/repo/links.bats`, `tests/hooks/pre-commit.bats` |
 | AC-5 | bats | `tests/hooks/pre-commit.bats` — temporary repo, staged fmt / clippy / shellcheck failure, commit refused, check named |
 | AC-6 | bats | `tests/ci/workflows.bats` — no `pull_request_target`, `permissions: contents: read`, no `secrets.` in any workflow |
 | AC-7 | bats + command | `tests/repo/architecture.bats` (overview exists, English headings) and `just mermaid` exits 0 |

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# pre-commit: format and clippy when Rust files are staged, shellcheck when
+# shell files are staged. All checks share one kailos-dev container start.
+#
+# The checks run on a snapshot of the whole index (git checkout-index), never on
+# the working tree: what is checked is exactly what would be committed, and
+# unstaged edits can neither hide a staged defect nor fail a clean commit.
+set -euo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+# Deletions and renames count as triggers (--no-renames lists both sides):
+# removing or renaming a Rust file can break the build.
+mapfile -d '' staged < <(git diff --cached --name-only --no-renames --diff-filter=ACMDT -z)
+
+rust=0
+shell=0
+for f in "${staged[@]}"; do
+    case "$f" in
+        *.rs | Cargo.toml | */Cargo.toml | Cargo.lock | rustfmt.toml | .rustfmt.toml \
+            | clippy.toml | .clippy.toml | rust-toolchain.toml) rust=1 ;;
+        *.sh | *.bash | *.bats | .githooks/* | tests/fixtures/*) shell=1 ;;
+        *) ;;
+    esac
+done
+
+checks=()
+if [[ "$rust" -eq 1 ]]; then checks+=(fmt-check clippy); fi
+if [[ "$shell" -eq 1 ]]; then checks+=(shellcheck); fi
+if [[ ${#checks[@]} -eq 0 ]]; then exit 0; fi
+
+# The snapshot lives inside the repository so the container mounts it.
+snapshot=""
+cleanup() { if [[ -n "$snapshot" ]]; then rm -rf "$snapshot"; fi; }
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+snapshot="$(mktemp -d "$root/.kailos-precommit-XXXXXX")"
+git checkout-index -a --prefix="$snapshot/"
+
+tools/dev/run.sh tools/precommit-checks.sh "${snapshot#"$root/"}" "${checks[@]}"

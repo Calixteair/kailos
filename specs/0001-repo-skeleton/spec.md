@@ -1,12 +1,12 @@
 ---
 id: SPEC-0001
 title: Repository skeleton and minimal CI
-status: approved
+status: planned
 tier: T2
 author: calixteair
 created: 2026-12-17
-updated: 2026-12-21
-adrs: []
+updated: 2026-12-22
+adrs: [ADR-0001, ADR-0002, ADR-0003]
 supersedes: null
 superseded_by: null
 ---
