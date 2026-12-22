@@ -1,7 +1,7 @@
 ---
 id: SPEC-0002
 title: Spec-driven method tooling
-status: planned
+status: implemented
 tier: T2
 author: calixteair
 created: 2026-12-17

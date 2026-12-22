@@ -35,4 +35,4 @@ Shared contract (all batches):
 - [x] `just spec-check` passes, traceability matrix regenerated
 - [x] Fresh-context review done (`/review`): no blocker, six should-fix and most nits fixed
 - [x] Docs, changelog and affected `docs/architecture/` diagrams updated
-- [ ] Spec status set to `implemented` after merge
+- [x] Spec status set to `implemented` after merge

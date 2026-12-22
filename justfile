@@ -91,3 +91,15 @@ image:
 # Remove kailos-dev images older than the current one.
 image-prune:
     {{run}} --prune
+
+# Build the packages and the signed test repository into out/repo/ (makepkg in a rootless container).
+packages:
+    {{run}} tools/pkg/build.sh
+
+# Run the package tests in a throwaway Arch container (host: podman only).
+package-test:
+    tools/pkg/test.sh
+
+# Run installer/repo-setup.sh in the throwaway test container, never on the host.
+repo-setup:
+    tools/pkg/test.sh --repo-setup

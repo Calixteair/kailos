@@ -1,0 +1,20 @@
+# Template: tools/pkg/build.sh replaces @KEYRING@ by the keyring name.
+# Same behaviour as archlinux-keyring: add the keys to pacman's keyring, but
+# only when that keyring is initialised (pacman-key --init has run). Populating
+# again on upgrade picks up new signing subkeys and the revoked-keys list.
+
+populate_keyring() {
+	if usr/bin/pacman-key -l >/dev/null 2>&1; then
+		usr/bin/pacman-key --populate @KEYRING@
+	fi
+}
+
+post_install() {
+	if [ -x usr/bin/pacman-key ]; then
+		populate_keyring
+	fi
+}
+
+post_upgrade() {
+	populate_keyring
+}

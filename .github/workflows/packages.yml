@@ -1,0 +1,82 @@
+# Stage 2 for the pacman packages (SPEC-0003): build kailos and kailos-keyring in
+# the kailos-dev image and test them in a disposable Arch container, both
+# through `just`. Read-only token, no secret: the packages are signed with a
+# throwaway test key, never with the release key (that is release.yml).
+name: packages
+
+on:
+  pull_request:
+    paths:
+      - 'packaging/**'
+      - 'crates/kailos/**'
+      - 'installer/**'
+      - 'tools/pkg/**'
+      - 'tools/dev/**'
+      - 'justfile'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/packages.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'packaging/**'
+      - 'crates/kailos/**'
+      - 'installer/**'
+      - 'tools/pkg/**'
+      - 'tools/dev/**'
+      - 'justfile'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/packages.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install just
+        run: sudo apt-get update && sudo apt-get install -y just
+
+      # Rolling Arch base: rebuild the image at least once a week.
+      - name: Compute image cache key
+        id: week
+        run: echo "iso=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore kailos-dev image
+        id: image-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kailos-dev.tar
+          key: kailos-dev-${{ hashFiles('tools/dev/Containerfile', 'rust-toolchain.toml') }}-${{ steps.week.outputs.iso }}
+
+      - name: Load or build kailos-dev image
+        env:
+          IMAGE_TAR: ${{ runner.temp }}/kailos-dev.tar
+          CACHE_HIT: ${{ steps.image-cache.outputs.cache-hit }}
+        run: |
+          if [[ "$CACHE_HIT" == true ]]; then
+            podman load --input "$IMAGE_TAR"
+          else
+            tools/dev/run.sh --build
+            podman save --output "$IMAGE_TAR" \
+              "$(podman images --format '{{.Repository}}:{{.Tag}}' localhost/kailos-dev | head -n 1)"
+          fi
+
+      - name: Build the packages and the test repository
+        run: just packages
+
+      - name: Test the packages in a disposable container
+        run: just package-test
