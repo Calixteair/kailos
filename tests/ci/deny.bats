@@ -13,25 +13,33 @@ setup() {
     rm -rf "$ws/crates/"*/target
 }
 
-# Add a path-dependency crate with licence $1 to the workspace copy.
+# Write a library crate named $1 with licence $2 in directory $3.
+write_crate() {
+    mkdir -p "$3/src"
+    printf '[package]\nname = "%s"\nversion = "0.1.0"\nedition = "2024"\nlicense = "%s"\npublish = false\n' \
+        "$1" "$2" >"$3/Cargo.toml"
+    : >"$3/src/lib.rs"
+}
+
+# Add to the workspace copy a member depending on a crate with licence $1. The
+# member is a new one, so the test does not depend on the existing manifests.
 add_fixture_crate() {
-    mkdir -p "$ws/vendored/fixture-gpl/src"
-    cat >"$ws/vendored/fixture-gpl/Cargo.toml" <<TOML
-[package]
-name = "fixture-gpl"
-version = "0.1.0"
-edition = "2024"
-license = "$1"
-publish = false
-TOML
-    : >"$ws/vendored/fixture-gpl/src/lib.rs"
-    local first
-    first="$(find "$ws/crates" -name Cargo.toml | head -n 1)"
-    printf '\n[dependencies]\nfixture-gpl = { path = "../../vendored/fixture-gpl" }\n' >>"$first"
+    write_crate fixture-dependency "$1" "$ws/vendored/fixture-dependency"
+    write_crate fixture-member MIT "$ws/crates/fixture-member"
+    printf '\n[dependencies]\nfixture-dependency = { path = "../../vendored/fixture-dependency" }\n' \
+        >>"$ws/crates/fixture-member/Cargo.toml"
 }
 
 # verifies: SPEC-0001/AC-4
 @test "the unmodified workspace passes cargo deny check licenses" {
+    cd "$ws"
+    run cargo deny --offline check licenses
+    assert_success
+}
+
+# verifies: SPEC-0001/AC-4
+@test "a dependency with an accepted licence passes cargo deny check licenses" {
+    add_fixture_crate "MIT"
     cd "$ws"
     run cargo deny --offline check licenses
     assert_success

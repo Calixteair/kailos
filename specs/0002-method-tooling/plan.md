@@ -80,7 +80,7 @@ GitHub data never enters the Rust code through the network: the workflow and `to
 | `docs/traceability.md` | new | generated |
 | `AGENTS.md` | edit | amendment: `C-n` IDs, skills, links, §8 dev tools |
 | `README.md`, `CHANGELOG.md` | edit | contributing steps, changelog entry |
-| `tests/ci/workflows.bats`, `tests/ci/ci-local.bats`, `tests/fixtures/stub-tool` | edit | read-only scopes instead of exactly `contents: read`; `spec-check` in the expected order |
+| `tests/ci/workflows.bats`, `tests/ci/ci-local.bats`, `tests/ci/deny.bats`, `tests/fixtures/stub-tool` | edit | read-only scopes instead of exactly `contents: read`; `spec-check` in the expected order |
 | `tests/method/*.bats` | new | hook, skills, process guide, workflow |
 
 More than ten files, but one subject; the spec was approved with this size (its Q8 already moved the ADR migration out).
