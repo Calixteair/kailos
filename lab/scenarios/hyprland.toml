@@ -64,15 +64,22 @@ else = [
     { name = "hyprland answers on a headless output", wait = ["lab-hypr", "hyprctl", "version"], timeout = 60 },
 ]
 
-# QEMU's VGA output is named Virtual-<n>; vkms names its connector differently.
+# Both QEMU's VGA and vkms name their connector Virtual-<n>: the output is told
+# apart by the driver of the DRM card behind the connector Hyprland uses
+# (vkms is a faux device, `faux_driver`, or `vkms` on older kernels).
 [[step]]
 name = "name the output"
 exec = ["sh", "-c", """
-if lab-hypr hyprctl -j monitors | grep -q '"name": *"Virtual-'; then
-    echo virtual-display
-else
-    echo headless
-fi
+set -eu
+name="$(lab-hypr hyprctl -j monitors | sed -n 's/^ *"name": *"\\([^"]*-[0-9]*\\)".*/\\1/p' | head -n 1)"
+[ -n "$name" ] || { echo 'no output listed by hyprctl' >&2; exit 1; }
+card="$(ls -d /sys/class/drm/card*-"$name" | head -n 1)"
+driver="$(basename "$(readlink -f "${card%-"$name"}/device/driver")")"
+echo "connector $name, driver $driver" >&2
+case "$driver" in
+    faux_driver|vkms) echo headless ;;
+    *) echo virtual-display ;;
+esac
 """]
 timeout = 30
 report = { key = "output", stdout = "last_line" }

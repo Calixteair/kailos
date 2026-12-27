@@ -74,9 +74,9 @@ report = { key = "tests", stdout = "last_line" }         # trimmed last non-empt
 **Packages scenario** (`lab/scenarios/packages.toml`): pushes `out/repo` to `/repo`, `packaging` to `/packaging`, `installer` to `/installer`, `tools/pkg` to `/tools-pkg` (same paths as the container), installs `bats bats-assert bats-support`, runs `sudo env KAILOS_PKG_TEST=1 bats --print-output-on-failure /packaging/tests` and reports `tests` as the number of passed tests.
 
 ## Final checklist
-- [ ] Every criterion verified by its command (`/verify`)
-- [ ] `just ci-local` passes
-- [ ] `just spec-check` passes, traceability matrix regenerated
-- [ ] Fresh-context review done (`/review`), findings fixed
+- [x] Every criterion verified by its command (`/verify`)
+- [x] `just ci-local` passes
+- [x] `just spec-check` passes, traceability matrix regenerated
+- [x] Fresh-context review done (`/review`), findings fixed
 - [x] Docs, changelog and affected `docs/architecture/` diagrams updated
 - [ ] Spec status set to `implemented` after merge
