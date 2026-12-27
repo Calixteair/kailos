@@ -11,10 +11,11 @@ use crate::error::{LabError, Result};
 use crate::exec::Clock;
 use crate::guest::{self, GuestOutput};
 use crate::image;
+use crate::image_check;
 use crate::kvm;
 use crate::paths::validate_name;
 use crate::qmp::Qmp;
-use crate::scenario::{self, Bed, Scenario};
+use crate::scenario::{self, Bed, RunOutcome, Scenario};
 use crate::snap;
 use crate::vm::{Ctx, VmInfo, VmSpec};
 
@@ -37,6 +38,17 @@ pub struct NewOptions {
     pub memory_mb: Option<u32>,
     /// Number of CPUs.
     pub cpus: Option<u32>,
+    /// Whether the VM has a display device; `None` takes the default (yes).
+    pub display: Option<bool>,
+}
+
+/// Create the directory that holds `path`.
+fn ensure_parent(path: &Path) -> Result<()> {
+    match path.parent() {
+        Some(dir) => std::fs::create_dir_all(dir)
+            .map_err(|e| LabError::Env(format!("cannot create {}: {e}", dir.display()))),
+        None => Ok(()),
+    }
 }
 
 /// A failed scenario run, with what was kept for the diagnosis.
@@ -91,6 +103,15 @@ impl Lab<'_> {
         self.ctx.paths.host_path(path)
     }
 
+    /// The path inside the container of a host path given by
+    /// [`Lab::host_path`]; any other path is returned as it is.
+    fn container_path(&self, host: &str) -> PathBuf {
+        match host.strip_prefix("out/lab/") {
+            Some(rel) => self.ctx.paths.out().join(rel),
+            None => PathBuf::from(host),
+        }
+    }
+
     /// Refresh the ready image when needed; returns its path.
     pub fn update_image(&self) -> Result<PathBuf> {
         kvm::check_device(&self.ctx.kvm_device)?;
@@ -112,7 +133,10 @@ impl Lab<'_> {
             cpus: opts.cpus.unwrap_or(DEFAULT_CPUS.min(limits.cpus)),
         };
         let ready = self.update_image()?;
-        let info = self.ctx.create(&spec, &ready, limits)?;
+        let display = opts.display.unwrap_or(true);
+        let info = self
+            .ctx
+            .create_with_display(&spec, &ready, limits, display)?;
         if let Err(err) = self.ctx.start(&spec.name) {
             let _ = self.ctx.rm(&spec.name);
             return Err(err);
@@ -162,10 +186,7 @@ impl Lab<'_> {
             Some(path) => self.ctx.paths.out().join(path),
             None => self.next_shot(vm)?,
         };
-        if let Some(dir) = dest.parent() {
-            std::fs::create_dir_all(dir)
-                .map_err(|e| LabError::Env(format!("cannot create {}: {e}", dir.display())))?;
-        }
+        ensure_parent(&dest)?;
         qmp.screendump(&dest)?;
         if dest.is_file() {
             Ok(dest)
@@ -215,26 +236,30 @@ impl Lab<'_> {
 
     fn save_serial_log(&self, vm: &str) -> Result<PathBuf> {
         let to = self.ctx.paths.out_serial_log(vm)?;
-        if let Some(dir) = to.parent() {
-            std::fs::create_dir_all(dir)
-                .map_err(|e| LabError::Env(format!("cannot create {}: {e}", dir.display())))?;
-        }
+        ensure_parent(&to)?;
         std::fs::copy(self.ctx.paths.serial_log(vm)?, &to)
             .map_err(|e| LabError::Env(format!("cannot copy the serial log: {e}")))?;
         Ok(to)
     }
 
-    /// Run `scenario` on a new VM; the VM is removed unless `keep`. Stops at
-    /// the first failed step; its serial log and a last screenshot are saved.
+    /// Run `scenario` on a new VM; the VM is removed unless `keep`;
+    /// `no_display` overrides `[vm] display`. Stops at the first failed step
+    /// without a fallback; its serial log and a last screenshot are saved.
     pub fn run_scenario(
         &self,
         scenario: &Scenario,
         keep: bool,
+        no_display: bool,
     ) -> std::result::Result<Value, RunFailure> {
         let opts = NewOptions {
             name: scenario.vm.name.clone(),
             memory_mb: scenario.vm.memory,
             cpus: scenario.vm.cpus,
+            display: if no_display {
+                Some(false)
+            } else {
+                scenario.vm.display
+            },
         };
         let name = opts
             .name
@@ -248,15 +273,27 @@ impl Lab<'_> {
         if !keep && let Err(err) = self.ctx.rm(&vm.name) {
             eprintln!("kailos-lab: cannot remove VM `{}`: {err}", vm.name);
         }
-        outcome.map(|steps| json!({ "vm": vm.name, "kept": keep, "steps": steps }))
+        outcome.map(|run| {
+            let steps: Vec<Value> = run
+                .steps
+                .into_iter()
+                .map(|s| {
+                    json!({
+                        "name": s.name,
+                        "output": s.output,
+                        "recovered": s.recovered,
+                        "error": s.error,
+                        "fallback": s.fallback,
+                    })
+                })
+                .collect();
+            json!({ "vm": vm.name, "kept": keep, "steps": steps, "report": run.report })
+        })
     }
 
-    fn drive(&self, scenario: &Scenario, vm: &str) -> std::result::Result<Vec<Value>, RunFailure> {
+    fn drive(&self, scenario: &Scenario, vm: &str) -> std::result::Result<RunOutcome, RunFailure> {
         match scenario::run_steps(self, vm, &scenario.steps) {
-            Ok(done) => Ok(done
-                .into_iter()
-                .map(|s| json!({ "name": s.name, "output": s.output }))
-                .collect()),
+            Ok(run) => Ok(run),
             Err(error) => {
                 let data = self.keep_evidence(vm, &error);
                 Err(RunFailure { error, data })
@@ -264,7 +301,8 @@ impl Lab<'_> {
         }
     }
 
-    /// Save the serial log and a last screenshot; names what was saved.
+    /// Save the serial log and a last screenshot; names what was saved, with the
+    /// log of the failed step (`failed_log`) when it has one.
     fn keep_evidence(&self, vm: &str, error: &LabError) -> Value {
         let serial = self.save_serial_log(vm).ok();
         let shot = self
@@ -274,13 +312,14 @@ impl Lab<'_> {
             .map(|dir| dir.join(LAST_SHOT))
             .ok()
             .and_then(|path| self.shot(vm, Some(&path)).ok());
-        let step = match error {
-            LabError::StepFailed { step, .. } => Some(step.as_str()),
-            _ => None,
+        let (step, failed_log) = match error {
+            LabError::StepFailed { step, log, .. } => (Some(step.as_str()), log.as_deref()),
+            _ => (None, None),
         };
         json!({
             "vm": vm,
             "step": step,
+            "failed_log": failed_log,
             "serial_log": serial.map(|p| self.host_path(&p)),
             "screenshot": shot.map(|p| self.host_path(&p)),
         })
@@ -304,6 +343,21 @@ impl Bed for Lab<'_> {
         Lab::type_text(self, vm, text)
     }
 
+    fn pull(&self, vm: &str, src: &str, label: &str, timeout: Duration) -> Result<String> {
+        let dest = self
+            .ctx
+            .paths
+            .out_dir(vm)?
+            .join(format!("{}.png", validate_name(label)?));
+        ensure_parent(&dest)?;
+        guest::pull(&self.ctx, vm, src, &dest, timeout)?;
+        Ok(self.host_path(&dest))
+    }
+
+    fn not_uniform(&self, host_path: &str) -> Result<()> {
+        image_check::not_uniform(&self.container_path(host_path))
+    }
+
     fn shot(&self, vm: &str, label: &str) -> Result<String> {
         let dest = self
             .ctx
@@ -322,6 +376,15 @@ impl Bed for Lab<'_> {
         snap::save(&self.ctx, vm, name)?;
         self.ctx.start(vm)?;
         guest::wait_ssh(&self.ctx, vm, timeout)
+    }
+
+    fn save_log(&self, vm: &str, name: &str, stdout: &str, stderr: &str) -> Result<String> {
+        let dest = self.ctx.paths.out_dir(vm)?.join(format!("{name}.log"));
+        ensure_parent(&dest)?;
+        let text = format!("--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}\n");
+        std::fs::write(&dest, text)
+            .map_err(|e| LabError::Env(format!("cannot write {}: {e}", dest.display())))?;
+        Ok(self.host_path(&dest))
     }
 
     fn pause(&self, duration: Duration) {

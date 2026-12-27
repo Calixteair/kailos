@@ -30,6 +30,8 @@ const OVMF_VARS: &str = "/usr/share/edk2/x64/OVMF_VARS.4m.fd";
 const OVMF_CODE: &str = "/usr/share/edk2/x64/OVMF_CODE.4m.fd";
 /// Longest a ready image build may run, in seconds.
 const BUILD_TIMEOUT_SECS: u32 = 1800;
+/// Virtual size of the ready image disk; the base image has 2 GiB.
+const ROOT_DISK_SIZE: &str = "8G";
 const SECS_PER_DAY: u64 = 86_400;
 
 /// One image of the data volume.
@@ -37,6 +39,9 @@ const SECS_PER_DAY: u64 = 86_400;
 pub struct ImageInfo {
     /// Archive date, `YYYY-MM-DD`.
     pub date: String,
+    /// Provisioning version of a ready image (`<date>-v<N>.qcow2`); `None`
+    /// for a base image or a legacy ready image without a version.
+    pub version: Option<u32>,
     /// `base` or `ready`.
     pub kind: String,
     /// Location on the data volume.
@@ -88,7 +93,8 @@ fn clean_build_dirs(paths: &Paths) {
 
 /// [`ensure_ready`] with explicit paths and builder.
 ///
-/// Without a pinned date, the newest ready image is kept while it is at most
+/// Only images of the current provisioning version ([`seed::VERSION`]) are
+/// reused; others stay untouched until pruned. Without a pinned date, the newest ready image is kept while it is at most
 /// `max_age_days` old (by `clock`), else a new one is built first. With a
 /// pinned date the ready image of that date is built once and then reused.
 /// A build is refused when it would exceed the disk limit; after a build the
@@ -137,10 +143,13 @@ fn fresh_ready(paths: &Paths, cfg: &LabConfig, clock: &dyn Clock) -> Result<Opti
     Ok((age(&newest, clock)? <= limit).then_some(newest))
 }
 
-/// Newest ready image by modification time.
+/// Newest ready image of the current provisioning, by modification time.
 fn newest_ready(paths: &Paths) -> Result<Option<PathBuf>> {
     let mut best: Option<(SystemTime, PathBuf)> = None;
     for info in list_kind(&paths.ready_dir(), "ready")? {
+        if info.version != Some(seed::VERSION) {
+            continue;
+        }
         let modified = modified(&info.path)?;
         if best.as_ref().is_none_or(|(time, _)| modified > *time) {
             best = Some((modified, info.path));
@@ -209,23 +218,33 @@ fn list_kind(dir: &Path, kind: &str) -> Result<Vec<ImageInfo>> {
         .filter_map(|entry| entry.ok())
         .filter_map(|entry| {
             let path = entry.path();
-            let date = path
-                .file_name()?
-                .to_str()?
-                .strip_suffix(".qcow2")?
-                .to_string();
+            let stem = path.file_name()?.to_str()?.strip_suffix(".qcow2")?;
+            let (date, version) = split_version(stem, kind);
             Some(ImageInfo {
                 date,
+                version,
                 kind: kind.to_string(),
                 path,
             })
         })
         .collect();
-    images.sort_by(|a, b| a.date.cmp(&b.date));
+    images.sort_by(|a, b| (&a.date, a.version).cmp(&(&b.date, b.version)));
     Ok(images)
 }
 
-/// Side file of a base image: `<image>.sha256`, `<image>.sig`.
+/// Split a ready image stem `<date>-v<N>` into date and version; a stem
+/// without a version (and any base image) keeps `None`.
+fn split_version(stem: &str, kind: &str) -> (String, Option<u32>) {
+    if kind == "ready"
+        && let Some((date, version)) = stem.rsplit_once("-v")
+        && let Ok(version) = version.parse()
+    {
+        return (date.to_string(), Some(version));
+    }
+    (stem.to_string(), None)
+}
+
+/// Side file of an image: `<image>.sha256`, `<image>.sig`, `<image>.part`, and the legacy `<image>.seed`.
 pub(crate) fn side(image: &Path, extension: &str) -> PathBuf {
     let mut name = image.as_os_str().to_os_string();
     name.push(".");
@@ -562,6 +581,13 @@ impl QemuBuilder<'_> {
                 "create", "-q", "-f", "qcow2", "-F", "qcow2", "-b", &base_s, &disk_s,
             ],
         )?;
+        // The base image is 2 GiB: cloud-init grows the root partition into
+        // the extra space on this first boot, so a VM can install a desktop.
+        run_ok(
+            self.runner,
+            "qemu-img",
+            &["resize", "-q", &disk_s, ROOT_DISK_SIZE],
+        )?;
         let vars = work.join("vars.fd");
         fs::copy(OVMF_VARS, &vars)
             .map_err(|err| LabError::Env(format!("cannot copy {OVMF_VARS}: {err}")))?;
@@ -591,7 +617,13 @@ impl QemuBuilder<'_> {
                 &partial.to_string_lossy(),
             ],
         )?;
-        let _ = fs::remove_file(&target);
+        if target.exists() {
+            let _ = fs::remove_file(&partial);
+            return Err(LabError::Env(format!(
+                "ready image {} already exists and a VM may use it: delete it or wait for the next provisioning version",
+                target.display()
+            )));
+        }
         fs::set_permissions(&partial, fs::Permissions::from_mode(0o444))
             .and_then(|()| fs::rename(&partial, &target))
             .map_err(|err| LabError::Env(format!("cannot publish {}: {err}", target.display())))?;

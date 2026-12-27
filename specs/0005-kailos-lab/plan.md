@@ -52,7 +52,7 @@ The 15 GB disk limit (AC-17) counts **everything in the `kailos-lab-data` volume
 - **KVM check** first, twice: `tools/lab/run.sh` checks that `/dev/kvm` exists and is readable and writable **before** starting the container or creating the volume, then `kailos-lab` checks that QEMU can really use it, before any download or file (AC-13).
 
 ### Scenarios (AC-8, AC-9)
-`lab/scenarios/<name>.toml`: options of the VM, then ordered steps, each with a name and a timeout: `exec`, `wait` (command succeeds), `push`, `key`, `type` (text typed at the console), `shot`, `reboot`, `snap`. A step may name a fallback (`else`, added by SPEC-0006, not part of this spec's implementation): when it fails, the fallback steps run and the scenario goes on; if a fallback step fails, the scenario stops there (AC-8). On failure: serial log and a last screenshot are saved, their paths printed, the VM removed unless `--keep`. `smoke` is the scenario `lab/scenarios/smoke.toml`.
+`lab/scenarios/<name>.toml`: options of the VM, then ordered steps, each with a name and a timeout: `exec`, `wait` (command succeeds), `push`, `key`, `type` (text typed at the console), `shot`, `reboot`, `snap`. A step may name a fallback (`else`, one level, added by SPEC-0006): when it fails, the fallback steps run and the scenario goes on; if a fallback step fails, the scenario stops there (AC-8). On failure: serial log and a last screenshot are saved, their paths printed, the VM removed unless `--keep`. `smoke` is the scenario `lab/scenarios/smoke.toml`.
 
 ### Crate
 `crates/kailos-lab`, `publish = false`: `cli`, `config`, `image`, `vm`, `qemu` (command line), `qmp`, `guest` (SSH), `seed`, `snap`, `limits`, `scenario`, `report`. Synchronous code, external programs as subprocesses (`qemu`, `qemu-img`, `ssh`, `curl`, `gpgv`, `xorriso`). Dependencies: `serde`, `serde_json`, `toml`.
@@ -95,7 +95,7 @@ The 15 GB disk limit (AC-17) counts **everything in the `kailos-lab-data` volume
 | AC-5 | bats (KVM) | `lab/tests/display.bats` — screenshot with the guest network down |
 | AC-6 | bats (KVM) | `lab/tests/display.bats` — keys typed at the console create a file in the guest |
 | AC-7 | bats (KVM) | `lab/tests/snapshot.bats` — file written after the snapshot is gone |
-| AC-8 | integration + bats (KVM) | `crates/kailos-lab/tests/scenario.rs::stops_at_first_failed_step`; `lab/tests/scenario.bats` (the fallback cases are tested by SPEC-0006 when `else` lands) |
+| AC-8 | integration + bats (KVM) | `crates/kailos-lab/tests/scenario.rs::stops_at_first_failed_step`; `lab/tests/scenario.bats`; fallback cases: `scenario.rs::a_fallback_recovers_the_step_and_the_scenario_goes_on`, `fallback_steps_do_not_run_when_the_step_succeeds`, `a_failing_fallback_stops_the_scenario_and_names_itself`, `a_step_without_fallback_still_stops_the_scenario` |
 | AC-9 | bats (KVM) | `lab/tests/scenario.bats` — failing and timed-out steps leave a log and a screenshot |
 | AC-10 | bats (KVM) | `lab/tests/vm.bats` — no process, no file after `rm`, also after QEMU was killed |
 | AC-11 | unit test | `crates/kailos-lab/src/qemu.rs::tests` — always `-display none`, never another display |

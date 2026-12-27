@@ -1,0 +1,120 @@
+# Hyprland in a VM (SPEC-0006/AC-1 to AC-3): the desktop starts on the QEMU
+# virtual display without a GPU and a screenshot proves it. When no output
+# appears (no display device), Hyprland runs on a software DRM device instead.
+# The result reports `output`, read from the outputs Hyprland really lists.
+
+[vm]
+memory = 4096
+cpus = 2
+
+[[step]]
+name = "boot"
+wait = ["true"]
+timeout = 240
+
+[[step]]
+name = "install hyprland"
+exec = ["sudo", "pacman", "-Syu", "--noconfirm", "--needed", "hyprland", "foot", "ttf-dejavu", "grim"]
+timeout = 900
+
+[[step]]
+name = "push the test configuration"
+push = { src = "lab/fixtures/hyprland.lua", dest = "/tmp/hyprland.lua" }
+timeout = 30
+
+# Hyprland reads ~/.config/hypr/hyprland.lua. `lab-hypr cmd...` runs a command
+# with the session environment of the running Hyprland (the instance is the
+# newest one). `lab` logs in on tty1 without a password and its login shell
+# starts Hyprland there.
+[[step]]
+name = "install the configuration and the autologin"
+exec = ["sudo", "sh", "-c", """
+set -eu
+home="$(getent passwd lab | cut -d: -f6)"
+install -d -o lab -g lab "$home/.config/hypr"
+install -o lab -g lab -m 0644 /tmp/hyprland.lua "$home/.config/hypr/hyprland.lua"
+cat > /usr/local/bin/lab-hypr <<'WRAPPER'
+#!/bin/sh
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+export WAYLAND_DISPLAY=wayland-1
+HYPRLAND_INSTANCE_SIGNATURE="$(ls -t "$XDG_RUNTIME_DIR/hypr" | head -n 1)"
+export HYPRLAND_INSTANCE_SIGNATURE
+exec "$@"
+WRAPPER
+chmod 0755 /usr/local/bin/lab-hypr
+printf '%s\\n' '[ "$(tty)" = /dev/tty1 ] && exec Hyprland' > "$home/.bash_profile"
+chown lab:lab "$home/.bash_profile"
+install -d /etc/systemd/system/getty@tty1.service.d
+printf '[Service]\\nExecStart=\\nExecStart=-/sbin/agetty --autologin lab --noclear %%I $TERM\\n' \
+    > /etc/systemd/system/getty@tty1.service.d/autologin.conf
+systemctl daemon-reload
+systemctl restart getty@tty1.service
+"""]
+timeout = 60
+
+# Hyprland needs a DRM device. With the display device the VM has one. Without
+# it, Hyprland aborts at start: the fallback loads vkms (a software DRM device
+# whose virtual connector shows nothing) and restarts the console login.
+[[step]]
+name = "hyprland answers"
+wait = ["lab-hypr", "hyprctl", "version"]
+timeout = 90
+else = [
+    { name = "load vkms", exec = ["sudo", "sh", "-c", "modprobe vkms && systemctl reset-failed getty@tty1.service && systemctl restart getty@tty1.service"], timeout = 30 },
+    { name = "hyprland answers on a headless output", wait = ["lab-hypr", "hyprctl", "version"], timeout = 60 },
+]
+
+# Both QEMU's VGA and vkms name their connector Virtual-<n>: the output is told
+# apart by the driver of the DRM card behind the connector Hyprland uses
+# (vkms is a faux device, `faux_driver`, or `vkms` on older kernels).
+[[step]]
+name = "name the output"
+exec = ["sh", "-c", """
+set -eu
+name="$(lab-hypr hyprctl -j monitors | sed -n 's/^ *"name": *"\\([^"]*-[0-9]*\\)".*/\\1/p' | head -n 1)"
+[ -n "$name" ] || { echo 'no output listed by hyprctl' >&2; exit 1; }
+card="$(ls -d /sys/class/drm/card*-"$name" | head -n 1)"
+driver="$(basename "$(readlink -f "${card%-"$name"}/device/driver")")"
+echo "connector $name, driver $driver" >&2
+case "$driver" in
+    faux_driver|vkms) echo headless ;;
+    *) echo virtual-display ;;
+esac
+"""]
+timeout = 30
+report = { key = "output", stdout = "last_line" }
+
+[[step]]
+name = "an output is enabled"
+wait = ["sh", "-c", "lab-hypr hyprctl -j monitors | grep -q '\"disabled\": false'"]
+timeout = 30
+
+[[step]]
+name = "open a terminal"
+exec = ["lab-hypr", "hyprctl", "dispatch", 'hl.dsp.exec_cmd("foot")']
+timeout = 30
+
+[[step]]
+name = "terminal is mapped"
+wait = ["sh", "-c", "lab-hypr hyprctl -j clients | grep -q foot"]
+timeout = 60
+
+# Two screenshots: QEMU's, which shows the virtual display (without a display
+# device QEMU only has a text placeholder), and grim's, taken inside the guest
+# and valid on every kind of output.
+[[step]]
+name = "screenshot"
+shot = "hyprland"
+timeout = 30
+check = "not_uniform"
+
+[[step]]
+name = "grim in the guest"
+exec = ["lab-hypr", "grim", "/tmp/hyprland.png"]
+timeout = 60
+
+[[step]]
+name = "fetch the grim screenshot"
+pull = { src = "/tmp/hyprland.png", label = "hyprland-grim" }
+timeout = 30
+check = "not_uniform"

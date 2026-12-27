@@ -32,11 +32,13 @@ usage: kailos-lab [--json] <command>
   shot <vm> [path]                screenshot (PNG); a relative path is under out/lab/
   key <vm> <keys...>              press one chord, e.g. ctrl-alt-f2
   type <vm> <text>                type a text
-  push <vm> <src> <dest>          copy a file of the repository into the guest
+  push <vm> <src> <dest>          copy a file or directory of the repository into the guest
   snap save|restore <vm> <name>   snapshots (the VM must be stopped)
   snap ls <vm>
-  run <scenario> [--keep]         run a scenario (file or name in lab/scenarios)
-  smoke [--keep]                  run lab/scenarios/smoke.toml
+  run <scenario> [--keep] [--no-display]
+                                  run a scenario (file or name in lab/scenarios);
+                                  --no-display starts the VM without a display device
+  smoke [--keep] [--no-display]   run lab/scenarios/smoke.toml
   logs <vm>                       serial log of the VM
 
   --json      print one JSON object instead of text
@@ -124,7 +126,8 @@ fn human_lines(data: &Value) -> Vec<String> {
         return Vec::new();
     };
     let mut lines = Vec::new();
-    for (key, value) in map {
+    let (objects, others): (Vec<_>, Vec<_>) = map.iter().partition(|(_, v)| v.is_object());
+    for (key, value) in others {
         match value {
             Value::Array(items) if items.is_empty() => lines.push(format!("{key}: none")),
             Value::Array(items) => {
@@ -132,6 +135,18 @@ fn human_lines(data: &Value) -> Vec<String> {
                 lines.extend(items.iter().map(|i| format!("  {}", describe(i))));
             }
             other => lines.extend(scalar(other).map(|s| format!("{key}: {s}"))),
+        }
+    }
+    // Objects (the `report` of a scenario) come last, one `key: value` per entry.
+    for (_, value) in objects {
+        if let Value::Object(entries) = value {
+            let mut entries: Vec<_> = entries.iter().collect();
+            entries.sort_by_key(|(k, _)| k.as_str());
+            lines.extend(
+                entries
+                    .iter()
+                    .filter_map(|(k, v)| scalar(v).map(|s| format!("{k}: {s}"))),
+            );
         }
     }
     lines
@@ -174,7 +189,7 @@ pub enum Command {
     SnapRestore(String, String),
     /// `snap ls <vm>`.
     SnapLs(String),
-    /// `run <scenario> [--keep]` and `smoke [--keep]`.
+    /// `run <scenario> [--keep] [--no-display]` and `smoke [...]`.
     Run {
         /// Report name (`run` or `smoke`).
         command: &'static str,
@@ -182,6 +197,8 @@ pub enum Command {
         scenario: String,
         /// Keep the VM afterwards.
         keep: bool,
+        /// Start the VM without a display device.
+        no_display: bool,
     },
     /// `logs <vm>`.
     Logs(String),
@@ -291,11 +308,13 @@ fn parse_new(mut args: Vec<String>) -> Result<Command> {
         name,
         memory_mb,
         cpus,
+        display: None,
     }))
 }
 
 fn parse_run(command: &'static str, mut args: Vec<String>) -> Result<Command> {
     let keep = take_flag(&mut args, "--keep");
+    let no_display = take_flag(&mut args, "--no-display");
     let scenario = if command == "smoke" {
         exactly::<0>(command, args)?;
         SMOKE.to_string()
@@ -307,6 +326,7 @@ fn parse_run(command: &'static str, mut args: Vec<String>) -> Result<Command> {
         command,
         scenario,
         keep,
+        no_display,
     })
 }
 
@@ -467,7 +487,8 @@ fn dispatch(lab: &Lab, command: &Command) -> Result<Report> {
             command,
             scenario,
             keep,
-        } => cmd_run(lab, command, scenario, *keep),
+            no_display,
+        } => cmd_run(lab, command, scenario, (*keep, *no_display)),
         Command::Logs(vm) => cmd_logs(lab, vm),
         Command::Help | Command::Version => Err(usage("internal: help is not a lab command")),
     }
@@ -484,7 +505,7 @@ fn cmd_image_update(lab: &Lab) -> Result<Report> {
 fn cmd_image_ls() -> Result<Report> {
     let images: Vec<Value> = image::list()?
         .into_iter()
-        .map(|i| json!({ "date": i.date, "kind": i.kind, "path": i.path.display().to_string() }))
+        .map(|i| json!({ "date": i.date, "version": i.version, "kind": i.kind, "path": i.path.display().to_string() }))
         .collect();
     ok("image-ls", json!({ "images": images }))
 }
@@ -566,9 +587,10 @@ fn resolve_scenario(arg: &str) -> PathBuf {
     repo.join(arg)
 }
 
-fn cmd_run(lab: &Lab, command: &str, arg: &str, keep: bool) -> Result<Report> {
+/// `flags` are `--keep` and `--no-display`.
+fn cmd_run(lab: &Lab, command: &str, arg: &str, flags: (bool, bool)) -> Result<Report> {
     let scenario = scenario::load(&resolve_scenario(arg))?;
-    match lab.run_scenario(&scenario, keep) {
+    match lab.run_scenario(&scenario, flags.0, flags.1) {
         Ok(data) => ok(command, data),
         Err(failure) => {
             let mut report = Report::failure(command, &failure.error);
@@ -620,7 +642,8 @@ mod tests {
             Command::New(NewOptions {
                 name: Some("a".into()),
                 memory_mb: Some(512),
-                cpus: Some(1)
+                cpus: Some(1),
+                display: None
             })
         );
         assert!(parsed(&["new", "--memory", "lots"]).is_err());
@@ -654,9 +677,52 @@ mod tests {
             Command::Run {
                 command: "smoke",
                 scenario: SMOKE.into(),
-                keep: true
+                keep: true,
+                no_display: false
             }
         );
+    }
+
+    // verifies: SPEC-0006/AC-2
+    #[test]
+    fn no_display_is_a_flag_of_run_and_smoke() {
+        let run = |flags: &[&str]| parsed(&[&["run", "x"][..], flags].concat()).unwrap();
+        assert!(matches!(
+            run(&["--no-display"]),
+            Command::Run {
+                no_display: true,
+                ..
+            }
+        ));
+        assert!(matches!(
+            run(&[]),
+            Command::Run {
+                no_display: false,
+                ..
+            }
+        ));
+        assert!(matches!(
+            parsed(&["smoke", "--no-display", "--keep"]).unwrap(),
+            Command::Run {
+                no_display: true,
+                keep: true,
+                ..
+            }
+        ));
+        assert!(parsed(&["new", "--no-display"]).is_err());
+        assert!(USAGE.contains("--no-display"));
+    }
+
+    // verifies: SPEC-0006/AC-3
+    #[test]
+    fn the_report_ends_the_human_text_sorted_by_key() {
+        let data = json!({"vm": "a", "report": {"tests": "12", "output": "headless"}, "steps": []});
+        let lines = human_lines(&data);
+        assert_eq!(
+            lines[lines.len() - 2..],
+            ["output: headless".to_string(), "tests: 12".to_string()]
+        );
+        assert!(human_lines(&json!({"vm": "a", "report": {}})).ends_with(&["vm: a".to_string()]));
     }
 
     // verifies: internal — command line parsing and rendering

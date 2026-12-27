@@ -32,8 +32,8 @@ The VM bench (SPEC-0005) proves that a clean Arch VM can be driven and observed,
 
 ## Acceptance criteria
 - **AC-1** — WHEN the Hyprland scenario runs in a VM without a GPU, THE lab SHALL save a screenshot of the running Hyprland session.
-- **AC-2** — IF Hyprland does not start on the virtual display, THEN THE scenario SHALL start it on its headless output.
-- **AC-3** — WHEN the Hyprland scenario ends, THE lab SHALL report which output was used, virtual display or headless.
+- **AC-2** — IF Hyprland does not start on the virtual display, THEN THE scenario SHALL start it without a display device, on a software KMS output (headless).
+- **AC-3** — WHEN the Hyprland scenario ends, THE lab SHALL report which output Hyprland actually uses, virtual display or headless.
 - **AC-4** — IF the screenshot holds a single uniform colour, THEN THE scenario SHALL fail.
 - **AC-5** — WHEN `just package-test` runs on a machine with KVM, THE package tests of SPEC-0003 SHALL run in a disposable VM.
 - **AC-6** — WHERE KVM is not usable, THE command `just package-test` SHALL run the same tests in the disposable container of SPEC-0003 and say so.
@@ -41,7 +41,7 @@ The VM bench (SPEC-0005) proves that a clean Arch VM can be driven and observed,
 ## Open questions
 | # | Question | Answer |
 |---|---|---|
-| Q1 | If Hyprland does not start on the virtual display without a GPU, is its headless output acceptable? | Yes, documented as a fallback: enough to test the bar, themes and shortcuts (AC-2, AC-3) (2026-12-22, from SPEC-0005 Q2). |
+| Q1 | If Hyprland does not start on the virtual display without a GPU, is its headless output acceptable? | Yes, documented as a fallback: enough to test the bar, themes and shortcuts (AC-2, AC-3) (2026-12-22, from SPEC-0005 Q2). Amended 2026-12-27: Hyprland 0.57 aborts without any DRM device, so the headless session runs on the kernel `vkms` software KMS device (see the plan amendment). |
 | Q2 | Keep the container lane for package tests? | Yes, for contributors without KVM and for pull requests until the VM job of lot 6 (AC-6) (2026-12-22, from SPEC-0005 Q3). |
 
 ## References

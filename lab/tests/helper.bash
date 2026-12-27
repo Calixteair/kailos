@@ -14,10 +14,10 @@ is_png() {
     [ -s "$1" ] && [ "$(head -c 8 "$1" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ]
 }
 
-# Path of the newest ready image.
+# Path of the newest ready image (newest date, then newest provisioning version).
 ready_image() {
     kailos-lab --json image ls \
-        | jq -r '[.data.images[] | select(.kind == "ready")] | sort_by(.date) | last | .path'
+        | jq -r '[.data.images[] | select(.kind == "ready")] | sort_by([.date, (.version // 0)]) | last | .path'
 }
 
 # Number of VMs the lab knows.

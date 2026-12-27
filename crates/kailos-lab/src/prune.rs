@@ -49,7 +49,7 @@ pub fn removable(paths: &Paths, keep: Option<&Path>) -> Result<Vec<ImageInfo>> {
         .collect())
 }
 
-/// Delete the [`removable`] images (with the side files of base images).
+/// Delete the [`removable`] images (with their side files).
 pub fn purge(paths: &Paths, keep: &Path) -> Result<Vec<PathBuf>> {
     let mut gone = Vec::new();
     for info in removable(paths, Some(keep))? {
@@ -57,6 +57,8 @@ pub fn purge(paths: &Paths, keep: &Path) -> Result<Vec<PathBuf>> {
             info.path.clone(),
             image::side(&info.path, "sha256"),
             image::side(&info.path, "sig"),
+            // Legacy side file of images built before the version was in the name.
+            image::side(&info.path, "seed"),
         ] {
             match fs::remove_file(&file) {
                 Ok(()) => {}
@@ -128,6 +130,7 @@ mod tests {
         }
         for ready in ["2026-12-01", "2026-12-08", "2026-12-15"] {
             touch(&paths.ready_image(ready));
+            touch(&image::side(&paths.ready_image(ready), "seed"));
         }
         fs::create_dir_all(paths.vm_dir("a").unwrap()).unwrap();
         Meta {
@@ -140,6 +143,18 @@ mod tests {
         .write(&paths.meta("a").unwrap())
         .unwrap();
         paths
+    }
+
+    // verifies: SPEC-0006/AC-5
+    #[test]
+    fn purge_removes_the_seed_file_with_its_image() {
+        let dir = TempDir::new("prune-seed");
+        let paths = store(&dir);
+        purge(&paths, &paths.ready_image("2026-12-15")).unwrap();
+        let seed = |date: &str| image::side(&paths.ready_image(date), "seed");
+        assert!(!seed("2026-12-08").exists());
+        assert!(seed("2026-12-01").is_file(), "a VM uses its image");
+        assert!(seed("2026-12-15").is_file());
     }
 
     // verifies: SPEC-0005/AC-15

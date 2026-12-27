@@ -1,4 +1,5 @@
-//! QEMU command line. The VM is headless (`-display none`), reachable only
+//! QEMU command line. The VM is headless (`-display none`, with a virtual
+//! `-vga std` card unless the scenario asks for none), reachable only
 //! through ports forwarded on `127.0.0.1`, and shares no host folder.
 
 use std::path::PathBuf;
@@ -34,6 +35,8 @@ pub struct Launch {
     pub pid_file: PathBuf,
     /// Host port (on 127.0.0.1) forwarded to guest port 22.
     pub ssh_port: u16,
+    /// Whether the VM has a display device (`-vga std`); else `-vga none`.
+    pub display: bool,
 }
 
 impl Launch {
@@ -53,6 +56,7 @@ impl Launch {
             serial_log: dir.join("serial.log"),
             pid_file: dir.join("qemu.pid"),
             ssh_port,
+            display: true,
         }
     }
 }
@@ -100,7 +104,8 @@ pub fn launch_args(l: &Launch) -> Vec<String> {
         s("-netdev"),
         format!("user,id=net0,hostfwd=tcp:127.0.0.1:{}-:22", l.ssh_port),
     ]);
-    push(&[s("-display"), s("none"), s("-vga"), s("std")]);
+    let vga = if l.display { "std" } else { "none" };
+    push(&[s("-display"), s("none"), s("-vga"), s(vga)]);
     push(&[
         s("-qmp"),
         format!("unix:{},server=on,wait=off", l.qmp_sock.display()),
@@ -209,6 +214,17 @@ mod tests {
         assert!(a.iter().any(|x| x == "-daemonize"));
         assert_eq!(value_after(&a, "-drive").len(), 4);
         assert_eq!(value_after(&launch_args(&specs()[0]), "-drive").len(), 3);
+    }
+
+    // verifies: SPEC-0006/AC-2
+    #[test]
+    fn display_false_replaces_the_vga_card_by_none() {
+        let mut l = specs().remove(0);
+        assert_eq!(value_after(&launch_args(&l), "-vga"), ["std"]);
+        l.display = false;
+        let a = launch_args(&l);
+        assert_eq!(value_after(&a, "-vga"), ["none"]);
+        assert_eq!(value_after(&a, "-display"), ["none"]);
     }
 
     // verifies: internal — QEMU command line pieces

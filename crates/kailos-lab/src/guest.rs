@@ -94,12 +94,22 @@ pub fn ssh_args(key: &Path, port: u16, command: &str) -> Vec<String> {
     args
 }
 
-/// Arguments of `scp` copying the local `src` to `dest` in the guest.
+/// Arguments of `scp` copying the local file or directory `src` to `dest` in
+/// the guest.
 pub fn scp_args(key: &Path, port: u16, src: &Path, dest: &str) -> Vec<String> {
     let mut args = common_options(key);
-    args.extend(["-P".into(), port.to_string()]);
+    args.extend(["-r".into(), "-P".into(), port.to_string()]);
     args.push(src.display().to_string());
     args.push(format!("{USER}@{HOST}:{dest}"));
+    args
+}
+
+/// Arguments of `scp` copying `src` of the guest to the local `dest`.
+pub fn scp_pull_args(key: &Path, port: u16, src: &str, dest: &Path) -> Vec<String> {
+    let mut args = common_options(key);
+    args.extend(["-P".into(), port.to_string()]);
+    args.push(format!("{USER}@{HOST}:{src}"));
+    args.push(dest.display().to_string());
     args
 }
 
@@ -188,32 +198,49 @@ pub fn resolve_src(src: &Path) -> PathBuf {
     }
 }
 
-/// Copy `src` (relative paths: from the repository mount) to `dest` in the
-/// guest; `scp` is killed after `limit`.
+/// Run `scp` with `args` for the VM `vm`, killed after `limit`; `verb`
+/// ("push", "pull") names the operation in errors.
+fn run_scp(ctx: &Ctx, vm: &str, verb: &str, args: Vec<String>, limit: Duration) -> Result<()> {
+    let out = run_bounded(ctx, "scp", args, Some(limit))?;
+    if out.status.success() {
+        Ok(())
+    } else if timed_out(&out) {
+        Err(LabError::Env(format!(
+            "{verb} with VM `{vm}` timed out after {}s",
+            limit.as_secs().max(1)
+        )))
+    } else {
+        Err(LabError::Env(format!(
+            "scp {verb} with VM `{vm}` failed: {}",
+            stderr_of(&out)
+        )))
+    }
+}
+
+/// Copy `src`, a file or a directory (relative paths: from the repository
+/// mount), to `dest` in the guest; `scp` is killed after `limit`.
 pub fn push(ctx: &Ctx, vm: &str, src: &Path, dest: &str, limit: Duration) -> Result<()> {
     if dest.is_empty() {
         return Err(LabError::Usage("push: empty destination".into()));
     }
     let port = running_port(ctx, vm)?;
     let src = resolve_src(src);
-    if !src.is_file() {
-        return Err(LabError::NotFound(format!("file {}", src.display())));
+    if !src.exists() {
+        return Err(LabError::NotFound(format!("path {}", src.display())));
     }
     let args = scp_args(&image::ssh_key(ctx.paths), port, &src, dest);
-    let out = run_bounded(ctx, "scp", args, Some(limit))?;
-    if out.status.success() {
-        Ok(())
-    } else if timed_out(&out) {
-        Err(LabError::Env(format!(
-            "push to VM `{vm}` timed out after {}s",
-            limit.as_secs().max(1)
-        )))
-    } else {
-        Err(LabError::Env(format!(
-            "scp to VM `{vm}` failed: {}",
-            stderr_of(&out)
-        )))
+    run_scp(ctx, vm, "push", args, limit)
+}
+
+/// Copy the guest file `src` to the host file `dest`; `scp` is killed after
+/// `limit`.
+pub fn pull(ctx: &Ctx, vm: &str, src: &str, dest: &Path, limit: Duration) -> Result<()> {
+    if src.is_empty() {
+        return Err(LabError::Usage("pull: empty source".into()));
     }
+    let port = running_port(ctx, vm)?;
+    let args = scp_pull_args(&image::ssh_key(ctx.paths), port, src, dest);
+    run_scp(ctx, vm, "pull", args, limit)
 }
 
 /// Wait until the guest accepts an SSH command, up to `timeout`.
@@ -431,6 +458,37 @@ mod tests {
         bed.runner.push_failure(124, "");
         let err = push(&ctx, "a", &file, "/tmp/f", Duration::from_secs(9)).unwrap_err();
         assert!(err.to_string().contains("timed out after 9s"), "{err}");
+    }
+
+    // verifies: internal — scp command construction
+    #[test]
+    fn push_copies_directories_and_pull_reads_the_guest() {
+        let bed = Running::new();
+        let ctx = bed.ctx();
+        let dir = bed.dir.path().join("tree");
+        std::fs::create_dir(&dir).unwrap();
+        push(&ctx, "a", &dir, "/tmp/tree", Duration::from_secs(9)).unwrap();
+        let calls = bed.runner.calls();
+        let args = &calls.last().unwrap().args;
+        assert!(args.contains(&"-r".to_string()), "{args:?}");
+
+        pull(
+            &ctx,
+            "a",
+            "/tmp/s.png",
+            &bed.dir.path().join("s.png"),
+            Duration::from_secs(4),
+        )
+        .unwrap();
+        let calls = bed.runner.calls();
+        let call = calls.last().unwrap();
+        assert_eq!(call.args[..3], ["--kill-after=5", "4", "scp"]);
+        let text = call.args.join(" ");
+        assert!(text.contains("lab@127.0.0.1:/tmp/s.png"), "{text}");
+        assert!(!text.contains(" -r "), "{text}");
+        bed.runner.push_failure(1, "no such file");
+        let err = pull(&ctx, "a", "/x", Path::new("/o"), Duration::from_secs(1)).unwrap_err();
+        assert!(err.to_string().contains("no such file"), "{err}");
     }
 
     // verifies: SPEC-0005/AC-8

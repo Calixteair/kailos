@@ -1,0 +1,77 @@
+# The package tests of SPEC-0003 in a VM (SPEC-0006/AC-5): the repository, the
+# packaging files, the installer and tools/pkg land at the paths the container
+# lane mounts, bats runs as root, and the result reports `tests`, the number of
+# tests that passed.
+
+[vm]
+memory = 2048
+cpus = 2
+
+[[step]]
+name = "boot"
+wait = ["true"]
+timeout = 240
+
+# push copies with `scp -r`: the parent directory must exist and the
+# destination must not.
+[[step]]
+name = "create the stage"
+exec = ["mkdir", "/tmp/stage"]
+timeout = 10
+
+[[step]]
+name = "push the test repository"
+push = { src = "out/repo", dest = "/tmp/stage/repo" }
+timeout = 120
+
+[[step]]
+name = "push packaging"
+push = { src = "packaging", dest = "/tmp/stage/packaging" }
+timeout = 60
+
+[[step]]
+name = "push installer"
+push = { src = "installer", dest = "/tmp/stage/installer" }
+timeout = 60
+
+[[step]]
+name = "push tools/pkg"
+push = { src = "tools/pkg", dest = "/tmp/stage/tools-pkg" }
+timeout = 60
+
+[[step]]
+name = "move to the container paths"
+exec = ["sudo", "sh", "-c", """
+set -eu
+mv /tmp/stage/repo /repo
+mv /tmp/stage/packaging /packaging
+mv /tmp/stage/installer /installer
+mv /tmp/stage/tools-pkg /tools-pkg
+"""]
+timeout = 30
+
+[[step]]
+name = "install bats"
+exec = ["sudo", "pacman", "-Sy", "--noconfirm", "--needed", "bats", "bats-assert", "bats-support"]
+timeout = 300
+
+# The last stdout line is `<n>`: the tests that passed, `# skip` ones excluded
+# (`skipped <n>` is printed before it). A single failed test fails the step;
+# only its `not ok` blocks go to stderr (the lab keeps the full log).
+[[step]]
+name = "package tests"
+exec = ["sudo", "sh", "-c", """
+set -eu
+log=$(mktemp)
+status=0
+env KAILOS_PKG_TEST=1 bats --print-output-on-failure /packaging/tests >"$log" 2>&1 || status=$?
+if [ "$status" -ne 0 ]; then
+    awk '/^not ok / { show = 1; print; next } /^(ok|not ok) / { show = 0 } show' "$log" >&2
+    grep -q '^not ok ' "$log" || tail -n 20 "$log" >&2
+    exit "$status"
+fi
+echo "skipped $(grep -c '^ok .*# skip' "$log" || true)"
+grep '^ok ' "$log" | grep -vc '# skip' || true
+"""]
+timeout = 900
+report = { key = "tests", stdout = "last_line" }
