@@ -31,12 +31,15 @@ tools/pkg/test.sh                 # starts the throwaway test container and runs
 3. `makepkg` runs as `builder` (non-root inside the rootless container, no `sudo` on the host), with `--sign` using the test key; `cargo fetch --locked` in `prepare()`, `cargo build --frozen --release -p kailos` in `build()`.
 4. `repo-add --sign --verify` builds `kailos-test.db` signed with the test key. The output directory `out/repo/` (ignored by git) holds packages, signatures, database and the test public key.
 
-The release keyring package is built only by `release.yml`, from the committed `kailos.gpg`.
+`kailos-keyring` is built from the committed `kailos.gpg`. Until the maintainer has added that key, local builds use a throwaway stand-in with a warning (AC-1), and `release.yml` refuses to build.
+
+`kailos-keyring` has an install script like `archlinux-keyring` (`pacman-key --populate kailos`), so an upgrade delivers new subkeys and revocations.
 
 ### Repository setup (`just repo-setup`, AC-3)
-`installer/repo-setup.sh [--server URL] [--siglevel Required]`, Bash, idempotent:
-- writes `/etc/pacman.d/kailos.conf` with `[kailos]`, `SigLevel = Required`, `Server = <URL>`;
+`installer/repo-setup.sh [--server URL]`, Bash, idempotent; the signature level is fixed, not an option:
+- writes `/etc/pacman.d/kailos.conf` with `[kailos]`, `SigLevel = Required TrustedOnly` (a global `TrustAll` must not leak in), `Server = <URL>`;
 - appends `Include = /etc/pacman.d/kailos.conf` to `/etc/pacman.conf` only if that exact line is absent; never edits anything else in `pacman.conf`;
+- refuses when `[kailos]` is defined elsewhere, checks the effective configuration with `pacman-conf` and rolls back on any difference;
 - `sudo` only for those two writes when not root (the installer path); in tests it runs as root inside the container.
 Default server: GitHub Releases of the repository, fixed release tag `repo` (Q-D).
 
@@ -45,28 +48,28 @@ Default server: GitHub Releases of the repository, fixed release tag `repo` (Q-D
 - init `pacman-key`, install `kailos-test-keyring`, populate it, run `repo-setup.sh --server file:///repo` twice: exactly one `Include` line, `SigLevel = Required` (AC-3);
 - `pacman -Sy kailos kailos-test-keyring`: files listed by `pacman -Ql` stay under `/usr/bin`, `/usr/share/kailos`, `/etc/kailos`, `/usr/share/pacman/keyrings` (AC-4); `kailos --version` prints `kailos <version>` (AC-8);
 - copies of the repository with an unsigned package, a tampered database signature, and a package signed by an unknown key: pacman refuses each (AC-5).
-`tools/pkg/test.sh` refuses to run when not inside a container launcher (no direct host mode exists, AC-7). These tests are not in `just ci-local` (slow, Q-C); `packages.yml` runs `just packages` and `just package-test` on pull requests that touch `packaging/`, `crates/kailos/`, `installer/`, `tools/pkg/` or the workflow.
+Each test file refuses to run outside that container: marker variable and `/run/.containerenv` (AC-7). These tests are not in `just ci-local` (slow, Q-C); `packages.yml` runs `just packages` and `just package-test` on pull requests that touch `packaging/`, `crates/kailos/`, `installer/`, `tools/pkg/` or the workflow.
 
 ### Release key (AC-6, AC-9, AC-10, AC-11; ADR-0004)
 - The maintainer creates, offline, an ed25519 **certify-only primary key** and a **signing-only subkey expiring within one year**, plus a revocation certificate, following `docs/process/release-key.md` (public procedure, no secret in it).
 - Only the subkey's secret part (`gpg --export-secret-subkeys`) goes into the GitHub environment `release`, which requires the maintainer's approval and accepts only protected `v*` tags. The primary secret key never leaves offline media (AC-10).
 - `packaging/kailos-keyring/kailos.gpg` holds the primary **public** key; `kailos-trusted` holds its fingerprint (AC-11).
-- `release.yml`: `on: push: tags: ['v*']`, job `environment: release`, permissions `contents: write` (upload release assets) — the only workflow with `secrets.` and the only one with a write scope. Before signing, it fails if the imported secret key has a usable primary secret (`gpg --list-secret-keys --with-colons` must show the primary as a stub) or if the subkey expires more than one year after its creation (AC-9, AC-10). It then builds both packages, signs them and the `kailos.db` with the subkey, and uploads them to the `repo` release.
+- `release.yml`: `on: push: tags: ['v*']`, job `environment: release`, permissions `contents: write` (upload release assets) — the only workflow with `secrets.` and the only one with a write scope. Before signing, it fails if the imported secret key has a usable primary secret (`gpg --list-secret-keys --with-colons` must show the primary as a stub) or if the subkey expires more than one year after its creation (AC-9, AC-10). The packages are built in a first job without the key, so no build script or dependency can read it; a second job, the only one in the `release` environment, signs them and the `kailos.db` with the subkey and uploads them to the `repo` release.
 - `tests/ci/workflows.bats` is amended: `secrets.` and `write` scopes allowed only in `release.yml`, which must trigger on tags only and use `environment: release` (AC-6).
 
 ## Files touched
 | Path | Change | Notes |
 |---|---|---|
 | `packaging/kailos/PKGBUILD` | new | |
-| `packaging/kailos-keyring/{PKGBUILD,kailos-trusted,kailos-revoked}` | new | |
+| `packaging/kailos-keyring/{PKGBUILD,keyring.install,kailos-trusted,kailos-revoked}` | new | |
 | `packaging/kailos-keyring/kailos.gpg` | new | public key, added by the maintainer after the offline key ceremony |
 | `packaging/tests/*.bats` | new | run only inside the test container |
-| `installer/repo-setup.sh` | new | |
-| `tools/pkg/build.sh`, `tools/pkg/test.sh`, `tools/pkg/check-release-key.sh` | new | the last one is shared by `release.yml` and its tests |
+| `installer/repo-setup.sh`, `installer/README.md` | new, edit | |
+| `tools/pkg/build.sh`, `tools/pkg/test.sh`, `tools/pkg/check-release-key.sh`, `tools/pkg/publish.sh` | new | `publish.sh`: signing and upload steps of `release.yml`, testable with throwaway keys |
 | `tools/dev/Containerfile` | edit | `base-devel`, `builder` user |
 | `justfile` | edit | `packages`, `package-test`, `repo-setup` |
 | `.github/workflows/packages.yml`, `.github/workflows/release.yml` | new | |
-| `tests/ci/workflows.bats`, `tests/ci/release-key.bats` | edit, new | AC-6; AC-9 and AC-10 on throwaway keys |
+| `tests/ci/workflows.bats`, `tests/ci/release-key.bats`, `tests/ci/publish.bats` | edit, new | AC-6; AC-9 and AC-10 on throwaway keys |
 | `crates/kailos/tests/version.rs` | edit | cite `SPEC-0003/AC-8` instead of `internal` |
 | `docs/process/release-key.md` | new | key ceremony, rotation, revocation |
 | `docs/decisions/0004-release-signing-key-model.md` | new | written with this plan (spec Q11) |
@@ -89,8 +92,8 @@ Default server: GitHub Releases of the repository, fixed release tag `repo` (Q-D
 ## Verification
 | Criterion | Kind | Verification |
 |---|---|---|
-| AC-1 | command + bats | `just packages` exits 0 in `packages.yml`; `packaging/tests/build.bats` — both packages present, built by a non-root `makepkg` (`.BUILDINFO` builder field) |
-| AC-2 | bats | `packaging/tests/signatures.bats` — `pacman-key --verify` of the database and every package against the test key; the release fingerprint is never among the signers |
+| AC-1 | command + bats | `just packages` exits 0 in `packages.yml`; `packaging/tests/build.bats` — both packages present, `makepkg` run as `builder` without `sudo` (`makepkg` itself refuses root) |
+| AC-2 | bats | `packaging/tests/signatures.bats` — `gpg --verify` of the database and every package against the test key only; the release fingerprint is never among the signers |
 | AC-3 | bats | `packaging/tests/repo-setup.bats` — run twice, one `Include` line, included file has `SigLevel = Required` |
 | AC-4 | bats | `packaging/tests/install.bats` — `pacman -Ql` paths within the four allowed trees |
 | AC-5 | bats | `packaging/tests/refuse.bats` — unsigned package, tampered database signature, unknown signer: each install fails |

@@ -4,7 +4,7 @@ FROM docker.io/library/archlinux:latest
 
 RUN pacman -Syu --noconfirm --needed \
         git just rustup gcc cargo-deny shellcheck jq \
-        bats bats-assert bats-support gitleaks \
+        bats bats-assert bats-support gitleaks base-devel \
     && pacman -Scc --noconfirm \
     && rm -rf /var/lib/pacman/sync/* /var/cache/pacman/pkg/*
 
@@ -22,5 +22,8 @@ RUN rustup toolchain install \
 
 # The container is throwaway and the mounted repository belongs to the host user.
 RUN git config --system --add safe.directory '*'
+
+# Unprivileged user for makepkg (tools/pkg/build.sh); it has no sudo rights.
+RUN useradd --create-home --shell /bin/bash builder
 
 WORKDIR /work

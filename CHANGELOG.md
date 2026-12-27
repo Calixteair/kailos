@@ -15,3 +15,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stage 2 CI.
 - Public architecture overview in `docs/architecture/`.
 - Spec-driven method tooling: `kailos-spec`, `just spec-check`, pull request gates, agent hook, skills and `docs/process/`.
+- Signed pacman packages `kailos` and `kailos-keyring`, a signed test repository, `installer/repo-setup.sh` and the release workflow.

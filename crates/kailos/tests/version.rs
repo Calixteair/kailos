@@ -9,7 +9,7 @@ fn kailos(args: &[&str]) -> io::Result<Output> {
         .output()
 }
 
-// verifies: internal — CLI smoke test; packaged output is verified by SPEC-0003/AC-8
+// verifies: SPEC-0003/AC-8
 #[test]
 fn version_flags_print_name_and_version() -> io::Result<()> {
     let expected = format!("kailos {}\n", env!("CARGO_PKG_VERSION"));
@@ -21,7 +21,7 @@ fn version_flags_print_name_and_version() -> io::Result<()> {
     Ok(())
 }
 
-// verifies: internal — CLI smoke test; packaged output is verified by SPEC-0003/AC-8
+// verifies: SPEC-0003/AC-8
 #[test]
 fn other_invocations_print_synopsis_and_exit_2() -> io::Result<()> {
     for args in [&[][..], &["--bogus"][..], &["--version", "x"][..]] {
