@@ -36,4 +36,4 @@ flowchart LR
 - Distribution: a **signed pacman repository** (`[kailos]`, `[kailos-testing]`) hosted on GitHub Releases. The signing key is usable only by stage 4, triggered by the maintainer.
 
 ## Documentation site (planned)
-Documentation is generated from the repository by CI and published as a static site. An assistant answering questions from the docs is under consideration; it is not part of the core.
+Documentation is generated from the repository by CI. The website, the documentation and a documentation assistant (RAG) are self-hosted; binaries and the installer stay on GitHub, so an outage of the self-hosted server blocks no installation ([ADR-0052](../decisions/0052-self-hosted-website-docs-assistant.md)). The assistant is not part of the core.

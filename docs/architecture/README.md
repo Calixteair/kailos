@@ -12,4 +12,4 @@ kailOS (*Arch, agent-native*) is a modular Hyprland environment installed on top
 | [CI and publication](ci.md) | the four CI stages, signed releases |
 | [VM test bench](lab.md) | `kailos-lab`: disposable QEMU VMs, images, scenarios, limits |
 
-Decisions are recorded as ADRs in [`../decisions/`](../decisions/). Rules for contributors and AI agents are in [`AGENTS.md`](../../AGENTS.md). Each later lot adds its own pages here.
+Decisions are recorded as ADRs in [`../decisions/`](../decisions/); ADR-0009 to ADR-0083 are the scoping decisions taken before the repository existed, migrated with `scoping-migration: true`. Rules for contributors and AI agents are in [`AGENTS.md`](../../AGENTS.md). Each later lot adds its own pages here.
