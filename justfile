@@ -56,6 +56,48 @@ deny:
 secrets:
     {{run}} gitleaks git --config .gitleaks.toml --redact --verbose --no-banner .
 
+# Fail when the working tree (untracked files included), the index or a file path holds an entry of the private forbidden-strings list; prints file:line or file names only, never the entry.
+forbidden-scan:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    list="${XDG_CONFIG_HOME:-$HOME/.config}/kailos-dev/forbidden-strings"
+    if [[ ! -f "$list" ]]; then
+        echo "forbidden-scan: list not found (expected in the kailos-dev config directory)" >&2
+        exit 2
+    fi
+    patterns="$(mktemp)"
+    trap 'rm -f "$patterns"' EXIT
+    # A blank pattern would match every line: drop blank and comment lines, like the pre-push hook.
+    grep -v -e '^[[:space:]]*$' -e '^[[:space:]]*#' "$list" >"$patterns" || true
+    if [[ ! -s "$patterns" ]]; then
+        echo "forbidden-scan: the list has no entry" >&2
+        exit 2
+    fi
+    fail() { echo "forbidden-scan: $1 failed" >&2; exit 2; }
+    # git grep over one source ($@ = --untracked or --cached): file:line, then binary files by name.
+    scan() {
+        local rc=0 text all
+        text="$(git grep --no-color -F -i -n -I -f "$patterns" "$@")" || rc=$?
+        ((rc <= 1)) || fail "git grep"
+        rc=0
+        all="$(git grep --no-color -F -i -a -l -f "$patterns" "$@")" || rc=$?
+        ((rc <= 1)) || fail "git grep"
+        [[ -z "$text" ]] || printf '%s\n' "$text" | cut -d: -f1,2
+        [[ -z "$all" ]] || comm -23 <(printf '%s\n' "$all" | sort -u) <(printf '%s\n' "$text" | cut -d: -f1 | sort -u)
+    }
+    rc=0
+    paths="$(git ls-files --cached --others --exclude-standard | grep -F -i -f "$patterns")" || rc=$?
+    ((rc <= 1)) || fail "path scan"
+    hits="$( { [[ -z "$paths" ]] || printf '%s\n' "$paths"; scan --untracked; scan --cached; } | sort -u)"
+    if [[ -n "$hits" ]]; then
+        printf '%s\n' "$hits"
+        exit 1
+    fi
+
+# Check the scoping triage list against the ADRs: just triage-check <list> [--adrs DIR] [--frozen LOG].
+triage-check *args:
+    tools/triage-check.sh "$@"
+
 # Check relative links of tracked Markdown files.
 links:
     {{run}} tools/check-links.sh

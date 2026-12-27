@@ -1,7 +1,7 @@
 ---
 spec: SPEC-0004
 status: approved     # draft | approved (gate 2, maintainer only)
-updated: 2026-12-22
+updated: 2026-12-28
 ---
 
 # Plan — SPEC-0004
@@ -39,6 +39,8 @@ After the merge, the private decision log gets a header line: frozen on the merg
 |---|---|---|
 | `docs/decisions/NNNN-*.md` | new | one per approved `P`/`G` row (80 expected) |
 | `tools/triage-check.sh` | new | |
+| `crates/kailos-spec/src/adr.rs`, `docs/decisions/_template.md` | edit | `supersedes` accepts a list (amended 2026-12-28: one decision replaces two earlier ones) |
+| `docs/architecture/ci.md`, `docs/architecture/README.md` | edit | aligned with the migrated decisions (amended 2026-12-28) |
 | `tests/decisions/triage-check.bats`, `tests/decisions/fixtures/` | new | synthetic triage list and ADRs |
 | `justfile` | edit | `forbidden-scan`, `triage-check` |
 | `CHANGELOG.md` | edit | |
@@ -62,11 +64,11 @@ Many files but one subject, and each ADR is a short, mechanical translation of a
 |---|---|---|
 | AC-1 | command + bats | `tools/triage-check.sh <private list>` exits 0 (maintainer machine); `tests/decisions/triage-check.bats` — row without class or without `OK` fails |
 | AC-2 | command + bats | `tools/triage-check.sh <list> --adrs docs/decisions`; bats — missing ADR, extra migrated ADR, ADR for an `X` row each fail |
-| AC-3 | command | `just spec-check` passes (SPEC-0002 rules on every ADR header, `scoping-migration: true`, original date) |
+| AC-3 | command | `just spec-check` passes (SPEC-0002 rules on every ADR header, `scoping-migration: true`); `triage-check.sh --adrs` checks that the row date equals the ADR `date:` |
 | AC-4 | command + bats | `triage-check.sh --adrs` verbatim check; bats — altered wording fails |
 | AC-5 | bats | `tests/decisions/triage-check.bats` — superseded ADR without matching `supersedes` on the replacing ADR fails (rule implemented in `triage-check.sh`) |
 | AC-6 | command | `just forbidden-scan` exits 0 on the maintainer machine; pre-push hook on the push |
-| AC-7 | command | `tools/triage-check.sh --frozen <private log>` exits 0 after the merge |
+| AC-7 | command | `tools/triage-check.sh <list> --frozen <private log>` exits 0 after the merge |
 
 ## Choices to confirm at gate 2
 Recommended options are written into the design above; merging this plan confirms them.

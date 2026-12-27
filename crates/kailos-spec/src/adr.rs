@@ -110,11 +110,30 @@ fn validate_entry(entry: &Entry, adr: &Adr, index: &Index, proposed: bool) -> Op
         "specs" => spec_check::check_refs(value, "SPEC-", &index.specs, "specs"),
         "scoping-migration" => (!["true", "false"].contains(&value))
             .then(|| "`scoping-migration` must be true or false".to_owned()),
-        "supersedes" => (value != "null"
-            && header::parse_ref(value, "ADR-").is_none_or(|n| !index.adrs.contains(&n)))
-        .then(|| "`supersedes` must be `null` or an existing ADR-NNNN".to_owned()),
+        "supersedes" => check_supersedes(value, index),
         _ => None,
     }
+}
+
+const SUPERSEDES_FORMS: &str = "`supersedes` must be `null`, an existing `ADR-NNNN` or a non-empty list `[ADR-NNNN, ADR-NNNN]` of existing ADRs without duplicates";
+
+/// Accepts `null`, one `ADR-NNNN`, or a non-empty list of distinct existing ADRs.
+fn check_supersedes(value: &str, index: &Index) -> Option<String> {
+    if value == "null" {
+        return None;
+    }
+    let items = match header::parse_list(value) {
+        Some(items) => items,
+        None => vec![value.to_owned()],
+    };
+    let mut seen = Vec::new();
+    for item in &items {
+        match header::parse_ref(item, "ADR-") {
+            Some(n) if index.adrs.contains(&n) && !seen.contains(&n) => seen.push(n),
+            _ => return Some(SUPERSEDES_FORMS.to_owned()),
+        }
+    }
+    items.is_empty().then(|| SUPERSEDES_FORMS.to_owned())
 }
 
 fn check_status(value: &str, index: &Index) -> Option<String> {
@@ -160,6 +179,32 @@ fn is_orphan(adr: &Adr, adrs: &[Adr], specs: &[Spec]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn index() -> Index {
+        Index {
+            specs: Default::default(),
+            adrs: [1, 2, 3].into(),
+        }
+    }
+
+    // verifies: SPEC-0004/AC-5
+    #[test]
+    fn supersedes_accepts_null_single_and_list() {
+        let idx = index();
+        assert!(check_supersedes("null", &idx).is_none());
+        assert!(check_supersedes("ADR-0001", &idx).is_none());
+        assert!(check_supersedes("[ADR-0001, ADR-0002]", &idx).is_none());
+    }
+
+    // verifies: SPEC-0004/AC-5
+    #[test]
+    fn supersedes_refuses_empty_unknown_and_duplicate() {
+        let idx = index();
+        assert!(check_supersedes("[]", &idx).is_some());
+        assert!(check_supersedes("ADR-0009", &idx).is_some());
+        assert!(check_supersedes("[ADR-0001, ADR-0009]", &idx).is_some());
+        assert!(check_supersedes("[ADR-0001, ADR-0001]", &idx).is_some());
+    }
 
     // verifies: SPEC-0002/AC-7
     #[test]

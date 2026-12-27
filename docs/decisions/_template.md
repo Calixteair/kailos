@@ -5,7 +5,7 @@ date: YYYY-MM-DD
 decision-makers: <github-handle>
 specs: []            # specs that triggered or depend on this decision, e.g. [SPEC-0001]
 scoping-migration: false  # true only for decisions migrated from the scoping log (SPEC-0004)
-supersedes: null     # ADR-NNNN or null
+supersedes: null     # ADR-NNNN, [ADR-NNNN, ADR-NNNN] or null
 ---
 
 # ADR-NNNN — Short title of the problem and its solution

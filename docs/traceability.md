@@ -65,13 +65,13 @@ Each criterion of each spec, its verification (from the plan) and the tests that
 
 | Criterion | Verification | Tests |
 |---|---|---|
-| AC-1 | `tools/triage-check.sh <private list>` exits 0 (maintainer machine); `tests/decisions/triage-check.bats` — row without class or without `OK` fails | — |
-| AC-2 | `tools/triage-check.sh <list> --adrs docs/decisions`; bats — missing ADR, extra migrated ADR, ADR for an `X` row each fail | — |
-| AC-3 | `just spec-check` passes (SPEC-0002 rules on every ADR header, `scoping-migration: true`, original date) | — |
-| AC-4 | `triage-check.sh --adrs` verbatim check; bats — altered wording fails | — |
-| AC-5 | `tests/decisions/triage-check.bats` — superseded ADR without matching `supersedes` on the replacing ADR fails (rule implemented in `triage-check.sh`) | — |
-| AC-6 | `just forbidden-scan` exits 0 on the maintainer machine; pre-push hook on the push | — |
-| AC-7 | `tools/triage-check.sh --frozen <private log>` exits 0 after the merge | — |
+| AC-1 | `tools/triage-check.sh <private list>` exits 0 (maintainer machine); `tests/decisions/triage-check.bats` — row without class or without `OK` fails | `tests/decisions/triage-check.bats::clean list passes without ADRs`<br>`tests/decisions/triage-check.bats::row without class fails and names the row`<br>`tests/decisions/triage-check.bats::row with an unknown class fails`<br>`tests/decisions/triage-check.bats::row without OK fails and names the row`<br>`tests/decisions/triage-check.bats::P row with an empty English wording fails`<br>`tests/decisions/triage-check.bats::G row with an empty English wording fails`<br>`tests/decisions/triage-check.bats::list without any table row fails`<br>`tests/decisions/triage-check.bats::duplicate row numbers fail`<br>`tests/decisions/triage-check.bats::rows without padding, CRLF lines and a missing final newline are read`<br>`tests/decisions/triage-check.bats::CRLF list and CRLF ADRs pass` |
+| AC-2 | `tools/triage-check.sh <list> --adrs docs/decisions`; bats — missing ADR, extra migrated ADR, ADR for an `X` row each fail | `tests/decisions/triage-check.bats::clean list and ADRs pass, a non-migrated ADR is a valid target`<br>`tests/decisions/triage-check.bats::row naming a missing ADR fails`<br>`tests/decisions/triage-check.bats::migrated ADR named by no row fails`<br>`tests/decisions/triage-check.bats::migrated ADR named by two rows fails`<br>`tests/decisions/triage-check.bats::X row naming an ADR fails` |
+| AC-3 | `just spec-check` passes (SPEC-0002 rules on every ADR header, `scoping-migration: true`); `triage-check.sh --adrs` checks that the row date equals the ADR `date:` | `tests/decisions/triage-check.bats::row date differing from a migrated ADR fails without printing dates`<br>`tests/decisions/triage-check.bats::a non-migrated ADR is exempt from the date check` |
+| AC-4 | `triage-check.sh --adrs` verbatim check; bats — altered wording fails | `tests/decisions/triage-check.bats::G wording differing from the Decision outcome fails`<br>`tests/decisions/triage-check.bats::G wording present only outside the Decision outcome fails`<br>`tests/decisions/triage-check.bats::P wording differing from the Decision outcome fails`<br>`tests/decisions/triage-check.bats::a non-migrated ADR is exempt from the wording check`<br>`tests/decisions/triage-check.bats::extra text in the Decision outcome fails`<br>`tests/decisions/triage-check.bats::output never contains a decision wording` |
+| AC-5 | `tests/decisions/triage-check.bats` — superseded ADR without matching `supersedes` on the replacing ADR fails (rule implemented in `triage-check.sh`) | `crates/kailos-spec/src/adr.rs::supersedes_accepts_null_single_and_list`<br>`crates/kailos-spec/src/adr.rs::supersedes_refuses_empty_unknown_and_duplicate`<br>`tests/decisions/triage-check.bats::superseded ADR missing from the replacement's supersedes fails`<br>`tests/decisions/triage-check.bats::supersedes list form is accepted`<br>`tests/decisions/triage-check.bats::ADR listed in supersedes but not superseded fails` |
+| AC-6 | `just forbidden-scan` exits 0 on the maintainer machine; pre-push hook on the push | `tests/decisions/triage-check.bats::forbidden-scan reports file:line only and never the entry`<br>`tests/decisions/triage-check.bats::forbidden-scan passes without a match and fails without the list`<br>`tests/decisions/triage-check.bats::forbidden-scan sees an untracked file`<br>`tests/decisions/triage-check.bats::forbidden-scan sees a file whose path holds an entry`<br>`tests/decisions/triage-check.bats::forbidden-scan sees a staged blob whose working copy is clean`<br>`tests/decisions/triage-check.bats::forbidden-scan sees a binary file` |
+| AC-7 | `tools/triage-check.sh <list> --frozen <private log>` exits 0 after the merge | `tests/decisions/triage-check.bats::frozen log pointing to docs/decisions passes`<br>`tests/decisions/triage-check.bats::log without the frozen header fails`<br>`tests/decisions/triage-check.bats::a line saying the log is not frozen fails` |
 
 ## SPEC-0005 — Disposable VM test bench (kailos-lab)
 
@@ -115,6 +115,7 @@ Tests that verify no criterion, counted per crate (Rust) or per `tests/<dir>` (b
 |---|---|
 | `crates/kailos-lab` | 57 |
 | `crates/kailos-spec` | 7 |
+| `tests/decisions` | 1 |
 | `tests/lab` | 11 |
 
 | Test | Reason |
@@ -183,6 +184,7 @@ Tests that verify no criterion, counted per crate (Rust) or per `tests/<dir>` (b
 | `crates/kailos-spec/src/date.rs::formats_epoch_days` | date helper behind 'kailos-spec new' (SPEC-0002/AC-10) |
 | `crates/kailos-spec/src/date.rs::parses_and_formats_rfc3339` | timestamp helper behind 'kailos-spec metrics' (SPEC-0002/AC-13) |
 | `crates/kailos-spec/tests/check.rs::bad_usage_exits_2` | checks the exit-2 contract for usage errors |
+| `tests/decisions/triage-check.bats::usage errors exit 2` | usage errors |
 | `tests/lab/run.bats::an invalid limit exits 125 before podman creates anything` | limits validation of lab/lab.toml, no criterion covers it |
 | `tests/lab/run.bats::a running container is reused, not recreated` | wrapper reuses its container, no criterion covers it |
 | `tests/lab/run.bats::kailos-lab runs through podman exec with its arguments` | wrapper plumbing: arguments reach kailos-lab |
