@@ -1,0 +1,13 @@
+# kailos-lab: the kailos-dev toolbox plus QEMU, to run the disposable test VMs.
+# Built by tools/lab/run.sh, which passes the exact kailos-dev tag in DEV_IMAGE.
+# Build context is the repository root.
+ARG DEV_IMAGE=localhost/kailos-dev
+FROM ${DEV_IMAGE}
+
+# qemu-base: qemu-system-x86_64 and qemu-img without the GUI and audio backends.
+# edk2-ovmf: UEFI firmware. libisoburn: xorriso (cloud-init seed). openssh: ssh
+# and scp to the guests. curl: image downloads.
+RUN pacman -Syu --noconfirm --needed \
+        qemu-base edk2-ovmf libisoburn openssh curl \
+    && pacman -Scc --noconfirm \
+    && rm -rf /var/lib/pacman/sync/* /var/cache/pacman/pkg/*

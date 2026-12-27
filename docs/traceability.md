@@ -77,24 +77,24 @@ Each criterion of each spec, its verification (from the plan) and the tests that
 
 | Criterion | Verification | Tests |
 |---|---|---|
-| AC-1 | `lab/tests/smoke.bats` — `smoke` exits 0, PNG saved, no VM left | — |
-| AC-2 | `crates/kailos-lab/tests/image.rs::tampered_image_is_deleted` — wrong checksum, wrong signature, unknown key | — |
-| AC-3 | `lab/tests/vm.bats` — checksum of the *ready* image unchanged after writes in a VM | — |
-| AC-4 | `lab/tests/vm.bats` — output, error output and exit code 7 of a guest command | — |
-| AC-5 | `lab/tests/display.bats` — screenshot with the guest network down | — |
-| AC-6 | `lab/tests/display.bats` — keys typed at the console create a file in the guest | — |
-| AC-7 | `lab/tests/snapshot.bats` — file written after the snapshot is gone | — |
-| AC-8 | `crates/kailos-lab/tests/scenario.rs::stops_at_first_failed_step` (also: a failed step with a fallback goes on, a failed fallback step stops); `lab/tests/scenario.bats` | — |
-| AC-9 | `lab/tests/scenario.bats` — failing and timed-out steps leave a log and a screenshot | — |
-| AC-10 | `lab/tests/vm.bats` — no process, no file after `rm`, also after QEMU was killed | — |
-| AC-11 | `crates/kailos-lab/src/qemu.rs::tests` — always `-display none`, never another display | — |
-| AC-12 | `qemu.rs::tests` — loopback only, no shared folder; `tests/lab/run.bats` — no published port, repository mounted read-only | — |
-| AC-13 | `crates/kailos-lab/tests/kvm.rs::missing_kvm_creates_nothing`; `tests/lab/run.bats` — without `/dev/kvm`, no container and no volume are created, the message says how to enable KVM | — |
-| AC-14 | `tests/lab/run.bats` — with a `PATH` holding only `podman`, the wrapper works and calls nothing else | — |
-| AC-15 | `crates/kailos-lab/tests/image.rs::old_image_is_rebuilt_first` (fake clock and builder) | — |
-| AC-16 | `crates/kailos-lab/tests/image.rs::pinned_date_uses_the_archive` | — |
-| AC-17 | `crates/kailos-lab/tests/limits.rs::limit_is_named` — count and disk (images and snapshots counted), concurrent calls | — |
-| AC-18 | `crates/kailos-lab/tests/json.rs`; `lab/tests/vm.bats` — each command prints one JSON object | — |
+| AC-1 | `lab/tests/smoke.bats` — `smoke` exits 0, PNG saved, no VM left | `lab/tests/smoke.bats::smoke exits 0, saves a PNG and leaves no VM` |
+| AC-2 | `crates/kailos-lab/tests/image.rs::tampered_image_is_deleted` — wrong checksum, wrong signature, unknown key | `crates/kailos-lab/tests/image.rs::tampered_image_is_deleted`<br>`crates/kailos-lab/tests/image.rs::missing_checksum_file_deletes_the_image`<br>`crates/kailos-lab/tests/image.rs::good_image_is_kept`<br>`crates/kailos-lab/tests/image.rs::a_verified_download_is_published_whole`<br>`crates/kailos-lab/tests/image.rs::a_tampered_download_is_deleted_and_never_published`<br>`crates/kailos-lab/tests/image.rs::an_interrupted_download_leaves_nothing_to_reuse`<br>`crates/kailos-lab/tests/image.rs::an_orphan_part_file_is_never_used`<br>`crates/kailos-lab/tests/image.rs::an_existing_base_is_reused_only_when_it_verifies_again`<br>`crates/kailos-lab/tests/image.rs::an_expired_signing_key_names_the_key_file_to_refresh` |
+| AC-3 | `lab/tests/vm.bats` — checksum of the *ready* image unchanged after writes in a VM | `crates/kailos-lab/src/vm.rs::ready_image_is_never_a_write_target`<br>`lab/tests/vm.bats::writes in a VM leave the ready image unchanged` |
+| AC-4 | `lab/tests/vm.bats` — output, error output and exit code 7 of a guest command | `crates/kailos-lab/src/guest.rs::relative_sources_come_from_the_repository`<br>`crates/kailos-lab/src/guest.rs::stderr_without_a_final_newline_is_kept_as_is`<br>`crates/kailos-lab/src/guest.rs::a_missing_marker_is_a_lab_failure_not_a_guest_code`<br>`crates/kailos-lab/src/guest.rs::the_remote_command_reports_its_exit_code_and_is_bounded`<br>`lab/tests/vm.bats::exec returns stdout, stderr and the exit code of the guest command`<br>`lab/tests/vm.bats::exec passes arguments to the guest without shell interpretation` |
+| AC-5 | `lab/tests/display.bats` — screenshot with the guest network down | `crates/kailos-lab/tests/qmp.rs::screendump_asks_qemu_for_a_png_through_qmp`<br>`lab/tests/display.bats::a screenshot works with the guest network down` |
+| AC-6 | `lab/tests/display.bats` — keys typed at the console create a file in the guest | `crates/kailos-lab/tests/qmp.rs::send_keys_press_a_chord_on_the_virtual_keyboard`<br>`lab/tests/display.bats::keys typed at the console create a file in the guest` |
+| AC-7 | `lab/tests/snapshot.bats` — file written after the snapshot is gone | `crates/kailos-lab/src/snap.rs::snapshot_arguments_diff_against_ready`<br>`crates/kailos-lab/src/snap.rs::restore_copies_the_snapshot_onto_the_ready_image`<br>`crates/kailos-lab/src/snap.rs::save_restore_list_on_a_stopped_vm_only`<br>`lab/tests/snapshot.bats::a file written after the snapshot is gone after the restore`<br>`lab/tests/snapshot.bats::snapshots are listed and an unknown one is refused`<br>`lab/tests/snapshot.bats::a snapshot saved after a restore still holds what the restored one held` |
+| AC-8 | `crates/kailos-lab/tests/scenario.rs::stops_at_first_failed_step`; `lab/tests/scenario.bats` (the fallback cases are tested by SPEC-0006 when `else` lands) | `crates/kailos-lab/src/guest.rs::push_is_bounded_by_its_timeout`<br>`crates/kailos-lab/src/guest.rs::push_looks_the_vm_up_before_the_file`<br>`crates/kailos-lab/tests/scenario.rs::stops_at_first_failed_step`<br>`crates/kailos-lab/tests/scenario.rs::every_action_runs_in_order_on_success`<br>`crates/kailos-lab/tests/scenario.rs::wait_retries_until_the_command_succeeds`<br>`crates/kailos-lab/tests/scenario.rs::a_wrong_exit_code_names_the_expected_one`<br>`lab/tests/scenario.bats::a failing step stops the run, is named, and leaves evidence; --keep keeps the VM`<br>`lab/tests/scenario.bats::a scenario that succeeds exits 0 and removes its VM` |
+| AC-9 | `lab/tests/scenario.bats` — failing and timed-out steps leave a log and a screenshot | `crates/kailos-lab/tests/scenario.rs::wait_times_out_and_names_its_step`<br>`lab/tests/scenario.bats::a failing step stops the run, is named, and leaves evidence; --keep keeps the VM`<br>`lab/tests/scenario.bats::a timed-out step leaves evidence and the VM is removed` |
+| AC-10 | `lab/tests/vm.bats` — no process, no file after `rm`, also after QEMU was killed | `crates/kailos-lab/src/vm.rs::rm_kills_the_process_and_removes_the_directory`<br>`crates/kailos-lab/src/vm.rs::orphans_are_removed_by_rm_and_list`<br>`lab/tests/vm.bats::rm leaves no process and no file`<br>`lab/tests/vm.bats::rm cleans up after QEMU was killed` |
+| AC-11 | `crates/kailos-lab/src/qemu.rs::tests` — always `-display none`, never another display | `crates/kailos-lab/src/image.rs::boot_command_is_headless_without_port_forward`<br>`crates/kailos-lab/src/qemu.rs::display_is_none_and_nothing_else_shows_the_screen` |
+| AC-12 | `qemu.rs::tests` — loopback only, no shared folder; `tests/lab/run.bats` — no published port, repository mounted read-only | `crates/kailos-lab/src/guest.rs::ssh_goes_to_loopback_with_the_lab_key_and_no_prompt`<br>`crates/kailos-lab/src/image.rs::boot_command_is_headless_without_port_forward`<br>`crates/kailos-lab/src/qemu.rs::forwards_are_loopback_only_and_nothing_is_shared`<br>`tests/lab/run.bats::podman run publishes no port`<br>`tests/lab/run.bats::podman run mounts the repository read-only and passes KVM and limits`<br>`tests/lab/run.bats::limits default to 3 VMs of 4096 MB and 4 cpus without lab.toml` |
+| AC-13 | `crates/kailos-lab/tests/kvm.rs::missing_kvm_creates_nothing`; `tests/lab/run.bats` — without `/dev/kvm`, no container and no volume are created, the message says how to enable KVM | `crates/kailos-lab/src/kvm.rs::missing_device_explains_how_to_enable_kvm`<br>`crates/kailos-lab/tests/kvm.rs::missing_kvm_creates_nothing`<br>`crates/kailos-lab/tests/kvm.rs::missing_kvm_stops_image_update_and_new_before_any_download`<br>`tests/lab/run.bats::missing KVM exits 125 with a hint and never calls podman`<br>`tests/lab/run.bats::unreadable KVM says how to grant access and never calls podman` |
+| AC-14 | `tests/lab/run.bats` — with a `PATH` holding only `podman` besides coreutils and `awk` (no `git`, `qemu`, `ssh`, `curl`, `gpg`, `cargo`), the wrapper works and calls nothing else | `tests/lab/run.bats::works with only podman, coreutils and awk on PATH`<br>`tests/lab/run.bats::fails with a hint when podman is missing` |
+| AC-15 | `crates/kailos-lab/tests/image.rs::old_image_is_rebuilt_first` (fake clock and builder) | `crates/kailos-lab/src/config.rs::defaults_match_the_contract`<br>`crates/kailos-lab/src/prune.rs::purge_keeps_the_new_image_the_used_ones_and_the_newest_base`<br>`crates/kailos-lab/tests/image.rs::old_image_is_rebuilt_first`<br>`crates/kailos-lab/tests/image.rs::missing_ready_image_is_built`<br>`crates/kailos-lab/tests/image.rs::a_new_ready_image_replaces_the_unused_old_ones`<br>`crates/kailos-lab/tests/image.rs::only_one_build_runs_at_a_time_and_dead_builds_are_cleaned` |
+| AC-16 | `crates/kailos-lab/tests/image.rs::pinned_date_uses_the_archive` | `crates/kailos-lab/src/seed.rs::archive_mirror_uses_the_date_path`<br>`crates/kailos-lab/tests/image.rs::pinned_date_uses_the_archive`<br>`crates/kailos-lab/tests/image.rs::unpinned_seed_keeps_the_image_mirrors` |
+| AC-17 | `crates/kailos-lab/tests/limits.rs::limit_is_named` — count and disk (images and snapshots counted), concurrent calls | `crates/kailos-lab/src/config.rs::defaults_match_the_contract`<br>`crates/kailos-lab/src/prune.rs::a_refresh_over_the_disk_limit_is_refused_naming_the_limit_and_the_images`<br>`crates/kailos-lab/src/prune.rs::a_refused_refresh_without_unused_images_points_at_the_vms`<br>`crates/kailos-lab/tests/limits.rs::limit_is_named`<br>`crates/kailos-lab/tests/limits.rs::disk_counts_images_snapshots_and_logs_by_allocated_size`<br>`crates/kailos-lab/tests/limits.rs::concurrent_creates_never_exceed_max_vms` |
+| AC-18 | `crates/kailos-lab/tests/json.rs`; `lab/tests/vm.bats` — each command prints one JSON object | `crates/kailos-lab/src/report.rs::json_has_the_contract_keys`<br>`crates/kailos-lab/src/report.rs::failure_carries_code_and_message`<br>`crates/kailos-lab/tests/json.rs::commands_that_need_no_vm_print_one_object`<br>`crates/kailos-lab/tests/json.rs::ls_lists_an_empty_lab`<br>`crates/kailos-lab/tests/json.rs::unknown_vms_snapshots_and_scenarios_exit_127`<br>`crates/kailos-lab/tests/json.rs::usage_errors_exit_126_with_one_object`<br>`lab/tests/vm.bats::every command prints exactly one JSON object` |
 
 ## SPEC-0006 — Hyprland session and package tests in the VM bench
 
@@ -113,10 +113,66 @@ Tests that verify no criterion, counted per crate (Rust) or per `tests/<dir>` (b
 
 | Group | Internal tests |
 |---|---|
+| `crates/kailos-lab` | 54 |
 | `crates/kailos-spec` | 7 |
+| `tests/lab` | 11 |
 
 | Test | Reason |
 |---|---|
+| `crates/kailos-lab/src/cli.rs::exec_keeps_everything_after_the_marker` | command line parsing and rendering |
+| `crates/kailos-lab/src/cli.rs::json_is_ignored_after_the_marker` | command line parsing and rendering |
+| `crates/kailos-lab/src/cli.rs::new_reads_its_options` | command line parsing and rendering |
+| `crates/kailos-lab/src/cli.rs::usage_errors_have_exit_code_126` | command line parsing and rendering |
+| `crates/kailos-lab/src/cli.rs::smoke_runs_the_smoke_scenario` | command line parsing and rendering |
+| `crates/kailos-lab/src/cli.rs::scenario_names_resolve_under_the_repository` | command line parsing and rendering |
+| `crates/kailos-lab/src/cli.rs::human_lines_list_scalars_and_items` | command line parsing and rendering |
+| `crates/kailos-lab/src/config.rs::empty_text_gives_defaults` | configuration parsing |
+| `crates/kailos-lab/src/config.rs::partial_file_overrides_only_what_it_sets` | configuration parsing |
+| `crates/kailos-lab/src/config.rs::unknown_keys_are_refused` | configuration parsing |
+| `crates/kailos-lab/src/config.rs::bad_dates_are_refused` | configuration parsing |
+| `crates/kailos-lab/src/config.rs::missing_file_gives_defaults` | configuration parsing |
+| `crates/kailos-lab/src/config.rs::shipped_lab_toml_is_valid_and_equals_the_defaults` | configuration parsing |
+| `crates/kailos-lab/src/error.rs::exit_codes_follow_the_contract` | error and exit code contract |
+| `crates/kailos-lab/src/error.rs::display_names_the_limit_and_the_step` | error and exit code contract |
+| `crates/kailos-lab/src/error.rs::not_implemented_is_an_env_error` | error and exit code contract |
+| `crates/kailos-lab/src/exec.rs::fake_runner_records_and_replays` | test doubles of the runner and the clock |
+| `crates/kailos-lab/src/exec.rs::fake_clock_advances` | test doubles of the runner and the clock |
+| `crates/kailos-lab/src/guest.rs::plain_words_stay_plain_and_the_rest_is_quoted` | ssh and scp command construction |
+| `crates/kailos-lab/src/guest.rs::nothing_in_an_argument_reaches_the_shell` | ssh and scp command construction |
+| `crates/kailos-lab/src/guest.rs::scp_uses_an_upper_case_port_and_an_absolute_source` | ssh and scp command construction |
+| `crates/kailos-lab/src/guest.rs::the_guest_exit_code_is_returned_even_when_it_looks_like_a_lab_code` | ssh and scp command construction |
+| `crates/kailos-lab/src/guest.rs::only_the_last_marker_counts` | marker parsing, the guest output cannot hide the real code |
+| `crates/kailos-lab/src/image.rs::dates_are_civil_utc` | image helpers (dates, index, build command) |
+| `crates/kailos-lab/src/image.rs::newest_version_is_picked_from_the_index` | image helpers (dates, index, build command) |
+| `crates/kailos-lab/src/image.rs::a_build_timeout_is_named_and_the_serial_log_is_kept` | diagnosis of a failed image build (timeout, serial log) |
+| `crates/kailos-lab/src/kvm.rs::usable_device_passes` | device check helper |
+| `crates/kailos-lab/src/lab.rs::generated_names_are_valid_and_clean` | name generation |
+| `crates/kailos-lab/src/paths.rs::names_follow_the_pattern` | path layout and name validation |
+| `crates/kailos-lab/src/paths.rs::traversal_is_refused_everywhere` | path layout and name validation |
+| `crates/kailos-lab/src/paths.rs::layout_matches_the_contract` | path layout and name validation |
+| `crates/kailos-lab/src/paths.rs::build_artifacts_and_host_paths` | path layout of the image build |
+| `crates/kailos-lab/src/paths.rs::roots_default_to_the_container_layout` | path layout and name validation |
+| `crates/kailos-lab/src/qemu.rs::standard_pieces_are_present` | QEMU command line pieces |
+| `crates/kailos-lab/src/qemu.rs::default_args_use_the_default_port` | QEMU command line pieces |
+| `crates/kailos-lab/src/qmp.rs::chords_resolve_to_qcodes` | key and character mapping |
+| `crates/kailos-lab/src/qmp.rs::unknown_or_empty_keys_are_usage_errors` | key and character mapping |
+| `crates/kailos-lab/src/qmp.rs::characters_map_to_us_layout` | key and character mapping |
+| `crates/kailos-lab/src/report.rs::guest_source_is_lowercase` | report format |
+| `crates/kailos-lab/src/seed.rs::plain_seed_has_the_user_and_the_key_only` | seed content |
+| `crates/kailos-lab/src/seed.rs::hostile_input_is_refused` | seed input validation |
+| `crates/kailos-lab/src/vm.rs::failed_create_leaves_no_directory` | cleanup after a failed creation |
+| `crates/kailos-lab/src/vm/procs.rs::alive_needs_a_running_qemu_of_this_vm` | pid liveness parsing of /proc, no criterion of its own |
+| `crates/kailos-lab/tests/image.rs::list_reports_base_and_ready_images` | image listing |
+| `crates/kailos-lab/tests/json.rs::invalid_vm_names_are_usage_errors` | output format details |
+| `crates/kailos-lab/tests/json.rs::without_json_errors_go_to_stderr_and_stdout_stays_empty` | output format details |
+| `crates/kailos-lab/tests/json.rs::version_without_json_is_one_line` | output format details |
+| `crates/kailos-lab/tests/qmp.rs::events_are_skipped_while_waiting_for_the_reply` | QMP protocol handling |
+| `crates/kailos-lab/tests/qmp.rs::qmp_errors_become_env_errors_with_the_description` | error mapping of the QMP client |
+| `crates/kailos-lab/tests/qmp.rs::unknown_keys_are_rejected_before_anything_is_sent` | key validation of the QMP client |
+| `crates/kailos-lab/tests/scenario.rs::format_defaults_and_vm_options` | scenario format |
+| `crates/kailos-lab/tests/scenario.rs::malformed_scenarios_are_usage_errors` | scenario format |
+| `crates/kailos-lab/tests/scenario.rs::the_smoke_scenario_of_the_repository_is_valid` | the shipped scenario parses |
+| `crates/kailos-lab/tests/scenario.rs::a_missing_scenario_is_not_found` | scenario loading errors |
 | `crates/kailos-spec/src/cli.rs::parses_commands_and_root` | command line plumbing; behaviour is covered by the integration tests |
 | `crates/kailos-spec/src/cli.rs::check_and_metrics_options` | command line plumbing; behaviour is covered by the integration tests |
 | `crates/kailos-spec/src/cli.rs::bad_usage_is_an_error` | command line plumbing; behaviour is covered by the integration tests |
@@ -124,3 +180,14 @@ Tests that verify no criterion, counted per crate (Rust) or per `tests/<dir>` (b
 | `crates/kailos-spec/src/date.rs::formats_epoch_days` | date helper behind 'kailos-spec new' (SPEC-0002/AC-10) |
 | `crates/kailos-spec/src/date.rs::parses_and_formats_rfc3339` | timestamp helper behind 'kailos-spec metrics' (SPEC-0002/AC-13) |
 | `crates/kailos-spec/tests/check.rs::bad_usage_exits_2` | checks the exit-2 contract for usage errors |
+| `tests/lab/run.bats::an invalid limit exits 125 before podman creates anything` | limits validation of lab/lab.toml, no criterion covers it |
+| `tests/lab/run.bats::a running container is reused, not recreated` | wrapper reuses its container, no criterion covers it |
+| `tests/lab/run.bats::kailos-lab runs through podman exec with its arguments` | wrapper plumbing: arguments reach kailos-lab |
+| `tests/lab/run.bats::a refusal prints its message without the exit code` | the wrapper's message carries no exit code |
+| `tests/lab/run.bats::the container stops after rm when no VM exists, keeping the exit code` | container stops with its last VM (plan, wrapper) |
+| `tests/lab/run.bats::the container keeps running after rm while a VM exists` | container never stops while a VM exists |
+| `tests/lab/run.bats::the container keeps running when the VM listing fails` | container never stops on doubt |
+| `tests/lab/run.bats::the container is not checked after ls` | commands that remove no VM do not stop the container |
+| `tests/lab/run.bats::--run stops the container at the end when no VM exists` | --run stops the container only when no VM remains |
+| `tests/lab/run.bats::--reset removes the container and every volume without needing KVM` | reset cleanup, no criterion covers it |
+| `tests/lab/run.bats::--build builds the dev image when missing, then the lab image` | image build order, no criterion covers it |
