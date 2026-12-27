@@ -1,7 +1,7 @@
 ---
 spec: SPEC-0006
 status: draft        # draft | approved (gate 2, maintainer only)
-updated: 2026-12-22
+updated: 2026-12-27
 ---
 
 # Plan — SPEC-0006
@@ -18,12 +18,13 @@ A trial on 2026-12-22 started Hyprland 0.57.2 (Mesa 26.3) in an Arch VM with a 2
 3. wait until `hyprctl` answers and lists an enabled output, open a terminal, take a screenshot with QMP;
 4. if no output appears before the timeout, start again on the headless output and take the screenshot inside the guest with `grim`.
 
-The scenario format gains two generic features: a step `else` (steps run when another one fails, the scenario going on) and `report` (a value printed in the result). The result says `output: virtual-display` or `output: headless` (AC-3).
+The scenario format gains two generic features: a step `else` (steps run when another one fails, the scenario going on; SPEC-0005 AC-8 is amended in this pull request so that a scenario stops at the first failed step *without a fallback*, and the test of that criterion covers both cases) and `report` (a value printed in the result). The result says `output: virtual-display` or `output: headless` (AC-3).
 
 A check `not_uniform` on a screenshot step decodes the PNG and fails when all pixels are equal (AC-4). Decoding uses the `png` crate (MIT OR Apache-2.0).
 
 ### Packages in a VM (AC-5, AC-6)
 The bats files of SPEC-0003 (`packaging/tests/`) run unchanged. `tools/pkg/test.sh` picks the lane:
+- both lanes first build the packages and the signed test repository with `tools/pkg/build.sh` when `out/repo/` is missing or older than `packaging/`, as the container lane of SPEC-0003 already does;
 - KVM usable: scenario `lab/scenarios/packages.toml` pushes `out/repo/`, `packaging/tests/` and `installer/` into a new VM, installs bats, runs the tests as root there;
 - otherwise: the container lane of SPEC-0003, after the line `package-test: KVM not usable, running in a container`. `--lane vm|container` forces one.
 
@@ -42,6 +43,11 @@ The guard that keeps these tests off a developer's machine accepts a second mark
 
 ## Decisions to record
 - None: this applies ADR-0008 and the SPEC-0003 tests.
+
+## Prerequisites
+- SPEC-0003 merged (PR #8): this plan edits `tools/pkg/test.sh`, `packaging/tests/helper.bash` and `packaging/tests/host-guard.bats`, which it creates.
+- SPEC-0005 implemented.
+- New crate `png` (and `toml` in SPEC-0005) must pass `cargo-deny`.
 
 ## Risks
 | Risk | Mitigation |

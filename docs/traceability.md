@@ -84,16 +84,16 @@ Each criterion of each spec, its verification (from the plan) and the tests that
 | AC-5 | `lab/tests/display.bats` — screenshot with the guest network down | — |
 | AC-6 | `lab/tests/display.bats` — keys typed at the console create a file in the guest | — |
 | AC-7 | `lab/tests/snapshot.bats` — file written after the snapshot is gone | — |
-| AC-8 | `crates/kailos-lab/tests/scenario.rs::stops_at_first_failed_step`; `lab/tests/scenario.bats` | — |
+| AC-8 | `crates/kailos-lab/tests/scenario.rs::stops_at_first_failed_step` (also: a failed step with a fallback goes on, a failed fallback step stops); `lab/tests/scenario.bats` | — |
 | AC-9 | `lab/tests/scenario.bats` — failing and timed-out steps leave a log and a screenshot | — |
 | AC-10 | `lab/tests/vm.bats` — no process, no file after `rm`, also after QEMU was killed | — |
 | AC-11 | `crates/kailos-lab/src/qemu.rs::tests` — always `-display none`, never another display | — |
 | AC-12 | `qemu.rs::tests` — loopback only, no shared folder; `tests/lab/run.bats` — no published port, repository mounted read-only | — |
-| AC-13 | `crates/kailos-lab/tests/kvm.rs::missing_kvm_creates_nothing` | — |
-| AC-14 | `tests/lab/run.bats` — the wrapper calls only `podman` and `git` | — |
+| AC-13 | `crates/kailos-lab/tests/kvm.rs::missing_kvm_creates_nothing`; `tests/lab/run.bats` — without `/dev/kvm`, no container and no volume are created, the message says how to enable KVM | — |
+| AC-14 | `tests/lab/run.bats` — with a `PATH` holding only `podman`, the wrapper works and calls nothing else | — |
 | AC-15 | `crates/kailos-lab/tests/image.rs::old_image_is_rebuilt_first` (fake clock and builder) | — |
 | AC-16 | `crates/kailos-lab/tests/image.rs::pinned_date_uses_the_archive` | — |
-| AC-17 | `crates/kailos-lab/tests/limits.rs::limit_is_named` — count and disk, concurrent calls | — |
+| AC-17 | `crates/kailos-lab/tests/limits.rs::limit_is_named` — count and disk (images and snapshots counted), concurrent calls | — |
 | AC-18 | `crates/kailos-lab/tests/json.rs`; `lab/tests/vm.bats` — each command prints one JSON object | — |
 
 ## SPEC-0006 — Hyprland session and package tests in the VM bench

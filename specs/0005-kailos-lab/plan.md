@@ -1,7 +1,7 @@
 ---
 spec: SPEC-0005
 status: draft        # draft | approved (gate 2, maintainer only)
-updated: 2026-12-22
+updated: 2026-12-27
 ---
 
 # Plan — SPEC-0005
@@ -30,7 +30,7 @@ flowchart LR
   end
   C --- V[("volume kailos-lab-data: images, VM disks, logs")]
 ```
-- `tools/lab/run.sh` starts one long-lived container when needed, then runs `kailos-lab` in it; `kailos-lab` never runs on the host. The container stops when its last VM is removed.
+- `tools/lab/run.sh` finds the repository from its own path (no `git` call), starts one long-lived container when needed, then runs `kailos-lab` in it; `kailos-lab` never runs on the host. The container stops when its last VM is removed.
 - Its image, `kailos-lab`, is built **from** `kailos-dev` plus QEMU, OVMF and libisoburn (+480 MB), so ordinary checks and CI do not carry QEMU (Q-A).
 - Global limits are enforced twice: by the tool (AC-17) and by podman (`--memory`, `--cpus`), so tests cannot slow the desktop.
 - VM ports exist only on the loopback of the container: nothing is reachable from the host's network (AC-12). The repository is mounted read-only; screenshots and logs leave through `out/lab/`.
@@ -41,16 +41,18 @@ flowchart LR
 2. **ready**: base + full `pacman -Syu`, lab user and SSH key, guest tools, first-boot services disabled; compressed, read-only, dated. Rebuilt when older than seven days, before the next `new`; the previous one is kept until no VM uses it. With `[image] date = "2026-12-01"` in `lab/lab.toml`, packages come from the Arch archive of that date.
 3. **VM disk**: overlay on *ready*, plus a copy of the UEFI variables.
 
+The 15 GB disk limit (AC-17) counts **everything in the `kailos-lab-data` volume**: base and *ready* images (the previous *ready* kept during a refresh included), VM disks, snapshots and logs. Sizes are the real allocated size of the files, not the virtual size of the disks. A refresh that would exceed the limit is refused like a new VM, naming the limit and the images that can be removed.
+
 ### Commands
-`image update|ls`, `new`, `ls`, `start`, `stop`, `rm`, `exec`, `shot`, `key`, `push` (copy a file in), `snap save|restore|ls`, `run <scenario>`, `smoke`, `logs`. `--json` everywhere (AC-18). Exit codes: 0 success, 1 failed step or guest command failure reported by `run`, 2 usage or environment error; `exec` returns the guest's own code (AC-4).
+`image update|ls`, `new`, `ls`, `start`, `stop`, `rm`, `exec`, `shot`, `key`, `push` (copy a file in), `snap save|restore|ls`, `run <scenario>`, `smoke`, `logs`. `--json` everywhere (AC-18). Exit codes: 0 success, 1 failed step reported by `run`; errors of the lab itself use 125 (lab or environment error, for example KVM missing or a limit reached), 126 (usage error) and 127 (unknown VM or scenario), as podman does. `exec` returns the guest command's own code (AC-4), so the guest's 1 or 2 is never mistaken for a lab error; a guest code of 125 to 127 is still reported as is, and `--json` tells both apart (`"source": "guest"` or `"lab"`).
 
 - **Screenshot and keys** go through QMP (`screendump`, `send-key`): they work without network or SSH (AC-5, AC-6).
 - **Snapshots** are overlays taken with the VM stopped; no memory snapshot (AC-7).
 - **State** of a VM is one directory; creating and removing hold a lock, so parallel calls cannot exceed the limits. `rm` kills QEMU by its pid file, then deletes the directory; orphans of a crash are found and removed by `rm` and `ls` (AC-10).
-- **KVM check** first, before any download or file (AC-13).
+- **KVM check** first, twice: `tools/lab/run.sh` checks that `/dev/kvm` exists and is readable and writable **before** starting the container or creating the volume, then `kailos-lab` checks that QEMU can really use it, before any download or file (AC-13).
 
 ### Scenarios (AC-8, AC-9)
-`lab/scenarios/<name>.toml`: options of the VM, then ordered steps, each with a name and a timeout: `exec`, `wait` (command succeeds), `push`, `key`, `shot`, `reboot`, `snap`. On failure: serial log and a last screenshot are saved, their paths printed, the VM removed unless `--keep`. `smoke` is the scenario `lab/scenarios/smoke.toml`.
+`lab/scenarios/<name>.toml`: options of the VM, then ordered steps, each with a name and a timeout: `exec`, `wait` (command succeeds), `push`, `key`, `shot`, `reboot`, `snap`. A step may name a fallback (`else`, added by SPEC-0006): when it fails, the fallback steps run and the scenario goes on; if a fallback step fails, the scenario stops there (AC-8). On failure: serial log and a last screenshot are saved, their paths printed, the VM removed unless `--keep`. `smoke` is the scenario `lab/scenarios/smoke.toml`.
 
 ### Crate
 `crates/kailos-lab`, `publish = false`: `cli`, `config`, `image`, `vm`, `qemu` (command line), `qmp`, `guest` (SSH), `seed`, `snap`, `limits`, `scenario`, `report`. Synchronous code, external programs as subprocesses (`qemu`, `qemu-img`, `ssh`, `curl`, `gpgv`, `xorriso`). Dependencies: `serde`, `serde_json`, `toml`.
@@ -93,16 +95,16 @@ flowchart LR
 | AC-5 | bats (KVM) | `lab/tests/display.bats` — screenshot with the guest network down |
 | AC-6 | bats (KVM) | `lab/tests/display.bats` — keys typed at the console create a file in the guest |
 | AC-7 | bats (KVM) | `lab/tests/snapshot.bats` — file written after the snapshot is gone |
-| AC-8 | integration + bats (KVM) | `crates/kailos-lab/tests/scenario.rs::stops_at_first_failed_step`; `lab/tests/scenario.bats` |
+| AC-8 | integration + bats (KVM) | `crates/kailos-lab/tests/scenario.rs::stops_at_first_failed_step` (also: a failed step with a fallback goes on, a failed fallback step stops); `lab/tests/scenario.bats` |
 | AC-9 | bats (KVM) | `lab/tests/scenario.bats` — failing and timed-out steps leave a log and a screenshot |
 | AC-10 | bats (KVM) | `lab/tests/vm.bats` — no process, no file after `rm`, also after QEMU was killed |
 | AC-11 | unit test | `crates/kailos-lab/src/qemu.rs::tests` — always `-display none`, never another display |
 | AC-12 | unit + bats (KVM) | `qemu.rs::tests` — loopback only, no shared folder; `tests/lab/run.bats` — no published port, repository mounted read-only |
-| AC-13 | integration test | `crates/kailos-lab/tests/kvm.rs::missing_kvm_creates_nothing` |
-| AC-14 | bats | `tests/lab/run.bats` — the wrapper calls only `podman` and `git` |
+| AC-13 | integration test + bats | `crates/kailos-lab/tests/kvm.rs::missing_kvm_creates_nothing`; `tests/lab/run.bats` — without `/dev/kvm`, no container and no volume are created, the message says how to enable KVM |
+| AC-14 | bats | `tests/lab/run.bats` — with a `PATH` holding only `podman`, the wrapper works and calls nothing else |
 | AC-15 | integration test | `crates/kailos-lab/tests/image.rs::old_image_is_rebuilt_first` (fake clock and builder) |
 | AC-16 | integration test | `crates/kailos-lab/tests/image.rs::pinned_date_uses_the_archive` |
-| AC-17 | integration test | `crates/kailos-lab/tests/limits.rs::limit_is_named` — count and disk, concurrent calls |
+| AC-17 | integration test | `crates/kailos-lab/tests/limits.rs::limit_is_named` — count and disk (images and snapshots counted), concurrent calls |
 | AC-18 | integration + bats (KVM) | `crates/kailos-lab/tests/json.rs`; `lab/tests/vm.bats` — each command prints one JSON object |
 
 ## Choices to confirm at gate 2
