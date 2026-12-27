@@ -1,7 +1,7 @@
 ---
 id: SPEC-0006
 title: Hyprland session and package tests in the VM bench
-status: planned
+status: implemented
 tier: T2
 author: calixteair
 created: 2026-12-22
