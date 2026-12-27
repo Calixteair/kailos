@@ -1,6 +1,6 @@
 ---
 spec: SPEC-0005
-status: draft        # draft | approved (gate 2, maintainer only)
+status: approved     # draft | approved (gate 2, maintainer only)
 updated: 2026-12-27
 ---
 
