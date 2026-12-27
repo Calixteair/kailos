@@ -1,0 +1,9 @@
+[image]
+max_age_days = 7
+# date = "2026-12-01"   # pinned Arch archive date (AC-16)
+
+[limits]
+max_vms = 3
+memory_mb = 4096
+cpus = 4
+disk_gb = 15            # whole data volume: images, VM disks, snapshots, logs

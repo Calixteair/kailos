@@ -1,0 +1,21 @@
+# Smoke test of the lab (SPEC-0005/AC-1): a clean VM boots, answers over SSH
+# and shows a desktop screen. The VM is removed when the scenario ends.
+
+[vm]
+memory = 2048
+cpus = 2
+
+[[step]]
+name = "boot"
+wait = ["true"]
+timeout = 240
+
+[[step]]
+name = "guest answers"
+exec = ["uname", "-a"]
+timeout = 30
+
+[[step]]
+name = "screenshot"
+shot = "smoke"
+timeout = 30

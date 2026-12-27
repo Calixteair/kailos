@@ -103,3 +103,19 @@ package-test:
 # Run installer/repo-setup.sh in the throwaway test container, never on the host.
 repo-setup:
     tools/pkg/test.sh --repo-setup
+
+# Run kailos-lab, the disposable VM test bench (needs podman and /dev/kvm): just lab <args>.
+lab *args:
+    tools/lab/run.sh {{args}}
+
+# Build the kailos-lab image (and kailos-dev if missing).
+lab-image:
+    tools/lab/run.sh --build
+
+# Run the KVM test suites of lab/tests/ in the lab container.
+lab-test:
+    tools/lab/run.sh --run bats -r /repo/lab/tests/
+
+# Remove the kailos-lab container and its volumes (VMs, images, snapshots, build caches).
+lab-reset:
+    tools/lab/run.sh --reset

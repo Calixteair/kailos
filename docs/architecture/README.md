@@ -10,5 +10,6 @@ kailOS (*Arch, agent-native*) is a modular Hyprland environment installed on top
 | [Installation](install.md) | installer flow, hardware detection, profiles |
 | [Updates](updates.md) | update transaction, channels, user files, migrations |
 | [CI and publication](ci.md) | the four CI stages, signed releases |
+| [VM test bench](lab.md) | `kailos-lab`: disposable QEMU VMs, images, scenarios, limits |
 
 Decisions are recorded as ADRs in [`../decisions/`](../decisions/). Rules for contributors and AI agents are in [`AGENTS.md`](../../AGENTS.md). Each later lot adds its own pages here.

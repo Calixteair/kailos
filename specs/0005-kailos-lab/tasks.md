@@ -12,13 +12,13 @@ in parallel. Every batch names the command that proves it is done. -->
 
 | Batch | Wave | Files owned | Criteria | Verification | Status |
 |---|---|---|---|---|---|
-| B1 | 1 | `crates/kailos-lab/Cargo.toml`, `crates/kailos-lab/src/{lib,main,error,report,config,paths,exec}.rs`, stub files of every other module, `Cargo.lock`, `lab/lab.toml` | — (contract) | `tools/dev/run.sh cargo clippy -p kailos-lab --all-targets -- -D warnings && tools/dev/run.sh cargo test -p kailos-lab` | todo |
-| B2 | 1 | `tools/lab/Containerfile`, `tools/lab/run.sh`, `tests/lab/*.bats`, `justfile`, `.gitignore` | AC-12 (wrapper), AC-13 (wrapper), AC-14 | `tools/dev/run.sh bats tests/lab/` | todo |
-| B3 | 2 | `crates/kailos-lab/src/{qemu,qmp}.rs`, `crates/kailos-lab/tests/qmp.rs` | AC-5, AC-6, AC-11, AC-12 (command line) | `tools/dev/run.sh cargo test -p kailos-lab -- qemu qmp` | todo |
-| B4 | 2 | `crates/kailos-lab/src/{image,seed}.rs`, `crates/kailos-lab/tests/image.rs`, `lab/keys/arch-boxes.asc` | AC-2, AC-15, AC-16 | `tools/dev/run.sh cargo test -p kailos-lab --test image` | todo |
-| B5 | 2 | `crates/kailos-lab/src/{vm,limits,snap,kvm}.rs`, `crates/kailos-lab/tests/{limits,kvm}.rs` | AC-3, AC-7, AC-10, AC-13, AC-17 | `tools/dev/run.sh cargo test -p kailos-lab --test limits --test kvm` | todo |
-| B6 | 3 | `crates/kailos-lab/src/{cli,guest,scenario}.rs`, `crates/kailos-lab/tests/{scenario,json}.rs`, `lab/scenarios/smoke.toml`, `lab/tests/*.bats` | AC-1, AC-4, AC-8, AC-9, AC-18 | `tools/dev/run.sh cargo test -p kailos-lab && just lab-test` (KVM) | todo |
-| B7 | 4 | `docs/decisions/0008-*.md`, `docs/architecture/lab.md`, `docs/architecture/README.md`, `lab/README.md`, `CHANGELOG.md`, `docs/traceability.md`, `specs/0005-kailos-lab/*` | all (verification run) | `just ci-local && just lab-test` (KVM) | todo |
+| B1 | 1 | `crates/kailos-lab/Cargo.toml`, `crates/kailos-lab/src/{lib,main,error,report,config,paths,exec}.rs`, stub files of every other module, `Cargo.lock`, `lab/lab.toml` | — (contract) | `tools/dev/run.sh cargo clippy -p kailos-lab --all-targets -- -D warnings && tools/dev/run.sh cargo test -p kailos-lab` | done |
+| B2 | 1 | `tools/lab/Containerfile`, `tools/lab/run.sh`, `tests/lab/*.bats`, `justfile`, `.gitignore` | AC-12 (wrapper), AC-13 (wrapper), AC-14 | `tools/dev/run.sh bats tests/lab/` | done |
+| B3 | 2 | `crates/kailos-lab/src/{qemu,qmp}.rs`, `crates/kailos-lab/tests/qmp.rs` | AC-5, AC-6, AC-11, AC-12 (command line) | `tools/dev/run.sh cargo test -p kailos-lab -- qemu qmp` | done |
+| B4 | 2 | `crates/kailos-lab/src/{image,seed}.rs`, `crates/kailos-lab/tests/image.rs`, `lab/keys/arch-boxes.asc` | AC-2, AC-15, AC-16 | `tools/dev/run.sh cargo test -p kailos-lab --test image` | done |
+| B5 | 2 | `crates/kailos-lab/src/{vm,limits,snap,kvm}.rs`, `crates/kailos-lab/tests/{limits,kvm}.rs` | AC-3, AC-7, AC-10, AC-13, AC-17 | `tools/dev/run.sh cargo test -p kailos-lab --test limits --test kvm` | done |
+| B6 | 3 | `crates/kailos-lab/src/{cli,guest,scenario}.rs`, `crates/kailos-lab/tests/{scenario,json}.rs`, `lab/scenarios/smoke.toml`, `lab/tests/*.bats` | AC-1, AC-4, AC-8, AC-9, AC-18 | `tools/dev/run.sh cargo test -p kailos-lab && just lab-test` (KVM) | done |
+| B7 | 4 | `docs/decisions/0008-*.md`, `docs/architecture/lab.md`, `docs/architecture/README.md`, `lab/README.md`, `CHANGELOG.md`, `docs/traceability.md`, `specs/0005-kailos-lab/*` | all (verification run) | `just ci-local && just lab-test` (KVM) | done |
 
 Status: `todo` → `doing` → `done` (verified) or `blocked` (say why below).
 
@@ -77,9 +77,9 @@ disk_gb = 15            # whole data volume: images, VM disks, snapshots, logs
 **Wrapper** (`tools/lab/run.sh`) [B2]: finds the repository from its own path, checks `/dev/kvm` before creating anything, starts or reuses the container `kailos-lab` (image `localhost/kailos-lab`, built `FROM localhost/kailos-dev`), `--device /dev/kvm`, `--memory`/`--cpus` from the limits, volume `kailos-lab-data:/data`, repository `:ro` at `/repo`, `out/lab/` at `/out`, no published port; runs `kailos-lab "$@"` with `podman exec`. `just lab …`, `just lab-test`, `just lab-image`, `just lab-reset`.
 
 ## Final checklist
-- [ ] Every criterion verified by its command (`/verify`)
-- [ ] `just ci-local` passes
-- [ ] `just spec-check` passes, traceability matrix regenerated
-- [ ] Fresh-context review done (`/review`), findings fixed
-- [ ] Docs, changelog and affected `docs/architecture/` diagrams updated
+- [x] Every criterion verified by its command (`/verify`)
+- [x] `just ci-local` passes
+- [x] `just spec-check` passes, traceability matrix regenerated
+- [x] Fresh-context review done (`/review`), findings fixed
+- [x] Docs, changelog and affected `docs/architecture/` diagrams updated
 - [ ] Spec status set to `implemented` after merge
