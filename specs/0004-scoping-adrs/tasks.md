@@ -79,4 +79,4 @@ Migrated from the scoping log (SPEC-0004); decided on YYYY-MM-DD.
 - [x] `just spec-check` passes, traceability matrix regenerated
 - [x] Fresh-context review done (`/review`), findings fixed
 - [x] Docs, changelog and affected `docs/architecture/` diagrams updated
-- [ ] Spec status set to `implemented` after merge
+- [x] Spec status set to `implemented` after merge
