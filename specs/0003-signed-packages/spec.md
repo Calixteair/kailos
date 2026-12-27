@@ -1,11 +1,11 @@
 ---
 id: SPEC-0003
 title: Signed pacman packages and test repository
-status: planned
+status: implemented
 tier: T2
 author: calixteair
 created: 2026-12-17
-updated: 2026-12-22
+updated: 2026-12-27
 adrs: [ADR-0004]
 supersedes: null
 superseded_by: null

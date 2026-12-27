@@ -1,7 +1,7 @@
 ---
 id: SPEC-0005
 title: Disposable VM test bench (kailos-lab)
-status: approved
+status: planned
 tier: T2
 author: calixteair
 created: 2026-12-22
