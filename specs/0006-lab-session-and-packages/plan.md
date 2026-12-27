@@ -45,6 +45,8 @@ The guard that keeps these tests off a developer's machine accepts a second mark
 | `lab/fixtures/hyprland.lua` | new | minimal test configuration |
 | `crates/kailos-lab/**`, `Cargo.lock` | edit | `else`, `report`, `not_uniform`; `png` |
 | `tools/pkg/test.sh`, `packaging/tests/helper.bash`, `packaging/tests/host-guard.bats` | edit | lanes, VM marker |
+| `tools/pkg/build.sh` | edit | writes the packaged commit to `out/repo/.source-commit` (test builds) |
+| `tools/lab/run.sh`, `tests/lab/run.bats`, `justfile` | edit | container recreated for another checkout; recipe arguments passed intact |
 | `lab/tests/hyprland.bats`, `lab/tests/packages.bats` | new | need KVM |
 | `tests/lab/package-lane.bats` | new | lane choice, no KVM |
 | `crates/kailos-lab/src/{seed,image}.rs` | edit | provisioning version, 8 GiB disk |
