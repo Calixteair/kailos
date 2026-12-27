@@ -4,11 +4,12 @@
 # These tests install packages and edit /etc: they refuse to run anywhere but
 # in the throwaway container started by tools/pkg/test.sh (marker variable AND
 # the file podman creates in every container) or in a kailos-lab VM (marker
-# variable AND the file only the lab writes AND a hypervisor reported by systemd).
+# variable AND the file only the lab writes, with its content, AND a hypervisor
+# reported by systemd).
 
 in_test_environment() {
     [[ -e /run/.containerenv ]] && return 0
-    [[ -e /etc/kailos-lab-vm ]] && systemd-detect-virt --vm >/dev/null 2>&1
+    [[ "$(cat /etc/kailos-lab-vm 2>/dev/null)" == kailos-lab ]] && systemd-detect-virt --vm >/dev/null 2>&1
 }
 
 if [[ "${KAILOS_PKG_TEST:-}" != 1 ]] || ! in_test_environment; then

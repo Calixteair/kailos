@@ -57,6 +57,7 @@ pub fn purge(paths: &Paths, keep: &Path) -> Result<Vec<PathBuf>> {
             info.path.clone(),
             image::side(&info.path, "sha256"),
             image::side(&info.path, "sig"),
+            // Legacy side file of images built before the version was in the name.
             image::side(&info.path, "seed"),
         ] {
             match fs::remove_file(&file) {

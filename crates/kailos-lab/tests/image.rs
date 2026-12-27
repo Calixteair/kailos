@@ -101,16 +101,11 @@ impl ReadyBuilder for FakeBuilder {
     }
 }
 
-fn write_seed(image: &Path, version: u32) {
-    fs::write(format!("{}.seed", image.display()), format!("{version}\n")).unwrap();
-}
-
 /// A ready image last modified `age_days` before the fake clock.
 fn ready_aged(paths: &Paths, date: &str, age_days: u64) -> PathBuf {
     let path = paths.ready_image(date);
     fs::create_dir_all(paths.ready_dir()).unwrap();
     fs::write(&path, b"ready").unwrap();
-    write_seed(&path, seed::VERSION);
     let mtime = std::time::UNIX_EPOCH + Duration::from_secs(NOW - age_days * DAY);
     fs::File::options()
         .write(true)
@@ -275,9 +270,15 @@ fn list_reports_base_and_ready_images() {
     let images = image::list_in(&paths).unwrap();
     let summary: Vec<_> = images
         .iter()
-        .map(|i| (i.kind.as_str(), i.date.as_str()))
+        .map(|i| (i.kind.as_str(), i.date.as_str(), i.version))
         .collect();
-    assert_eq!(summary, [("base", "2026-12-15"), ("ready", "2026-12-20")]);
+    assert_eq!(
+        summary,
+        [
+            ("base", "2026-12-15", None),
+            ("ready", "2026-12-20", Some(seed::VERSION))
+        ]
+    );
 }
 
 /// A mirror and the tools around it: `curl` writes what `--output` names
@@ -474,6 +475,19 @@ fn only_one_build_runs_at_a_time_and_dead_builds_are_cleaned() {
     assert!(!stale.exists());
 }
 
+/// A ready image of `date` provisioned with another version (`None`: legacy
+/// name without a version), with a legacy `.seed` side file.
+fn other_version(paths: &Paths, date: &str, version: Option<u32>) -> PathBuf {
+    let path = match version {
+        Some(v) => paths.ready_image_version(date, v),
+        None => paths.ready_dir().join(format!("{date}.qcow2")),
+    };
+    fs::create_dir_all(paths.ready_dir()).unwrap();
+    fs::write(&path, b"old").unwrap();
+    fs::write(format!("{}.seed", path.display()), "1\n").unwrap();
+    path
+}
+
 // verifies: SPEC-0006/AC-5
 #[test]
 fn a_ready_image_of_another_provisioning_version_is_rebuilt() {
@@ -482,50 +496,51 @@ fn a_ready_image_of_another_provisioning_version_is_rebuilt() {
     for (name, version) in [("none", None), ("old", Some(seed::VERSION - 1))] {
         let scratch = Scratch::new("seed-stale");
         let paths = scratch.paths();
-        let stale = ready_aged(&paths, "2026-12-30", 1);
-        let side = format!("{}.seed", stale.display());
-        match version {
-            None => fs::remove_file(&side).unwrap(),
-            Some(v) => write_seed(&stale, v),
-        }
+        let stale = other_version(&paths, "2026-12-30", version);
         let builder = FakeBuilder::new(&paths);
         let ready = image::ensure_ready_with(&paths, &cfg, &clock, &builder).unwrap();
         assert_eq!(builder.requests.borrow().len(), 1, "{name}: rebuilt");
         assert_ne!(ready, stale, "{name}");
         assert!(!stale.exists(), "{name}: unused old image pruned");
-        assert!(!Path::new(&side).exists(), "{name}: its side file too");
+        assert!(
+            !Path::new(&format!("{}.seed", stale.display())).exists(),
+            "{name}: its legacy side file too"
+        );
     }
 }
 
 // verifies: SPEC-0006/AC-5
 #[test]
-fn a_stale_ready_image_used_by_a_vm_is_kept_and_a_pinned_one_is_rebuilt() {
+fn a_ready_image_used_by_a_vm_is_never_rebuilt_in_place() {
     let scratch = Scratch::new("seed-used");
     let paths = scratch.paths();
-    let stale = ready_aged(&paths, "2026-12-01", 1);
-    write_seed(&stale, 1);
+    let old = other_version(&paths, "2026-12-01", Some(seed::VERSION - 1));
     fs::create_dir_all(paths.vm_dir("a").unwrap()).unwrap();
     let meta = format!(
         r#"{{"name":"a","memory_mb":512,"cpus":1,"ssh_port":2200,"ready_image":{:?}}}"#,
-        stale.display().to_string()
+        old.display().to_string()
     );
     fs::write(paths.meta("a").unwrap(), meta).unwrap();
     let cfg = LabConfig::parse("[image]\ndate = \"2026-12-01\"").unwrap();
     let builder = FakeBuilder::new(&paths);
     let clock = FakeClock::at_unix(NOW);
-    image::ensure_ready_with(&paths, &cfg, &clock, &builder).unwrap();
+    let new = image::ensure_ready_with(&paths, &cfg, &clock, &builder).unwrap();
     assert_eq!(builder.requests.borrow().len(), 1, "pinned date rebuilt");
+    assert_ne!(new, old);
+    assert!(
+        new.to_string_lossy()
+            .ends_with(&format!("2026-12-01-v{}.qcow2", seed::VERSION))
+    );
     assert_eq!(
-        fs::read_to_string(format!("{}.seed", stale.display()))
-            .unwrap()
-            .trim(),
-        seed::VERSION.to_string()
+        fs::read(&old).unwrap(),
+        b"old",
+        "the used image is untouched"
     );
 }
 
 // verifies: SPEC-0006/AC-5
 #[test]
-fn a_current_ready_image_is_reused_and_a_build_writes_the_version() {
+fn a_current_ready_image_is_reused_and_a_pinned_one_too() {
     let clock = FakeClock::at_unix(NOW);
     let scratch = Scratch::new("seed-current");
     let paths = scratch.paths();
@@ -535,10 +550,8 @@ fn a_current_ready_image_is_reused_and_a_build_writes_the_version() {
     assert_eq!(ready, current);
     assert!(builder.requests.borrow().is_empty());
 
-    let empty = Scratch::new("seed-built");
-    let paths = empty.paths();
-    let builder = FakeBuilder::new(&paths);
-    let built = image::ensure_ready_with(&paths, &LabConfig::default(), &clock, &builder).unwrap();
-    let text = fs::read_to_string(format!("{}.seed", built.display())).unwrap();
-    assert_eq!(text.trim(), seed::VERSION.to_string());
+    let cfg = LabConfig::parse("[image]\ndate = \"2026-12-30\"").unwrap();
+    let ready = image::ensure_ready_with(&paths, &cfg, &clock, &builder).unwrap();
+    assert_eq!(ready, current);
+    assert!(builder.requests.borrow().is_empty());
 }

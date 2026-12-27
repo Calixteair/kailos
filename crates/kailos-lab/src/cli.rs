@@ -32,7 +32,7 @@ usage: kailos-lab [--json] <command>
   shot <vm> [path]                screenshot (PNG); a relative path is under out/lab/
   key <vm> <keys...>              press one chord, e.g. ctrl-alt-f2
   type <vm> <text>                type a text
-  push <vm> <src> <dest>          copy a file of the repository into the guest
+  push <vm> <src> <dest>          copy a file or directory of the repository into the guest
   snap save|restore <vm> <name>   snapshots (the VM must be stopped)
   snap ls <vm>
   run <scenario> [--keep] [--no-display]
@@ -505,7 +505,7 @@ fn cmd_image_update(lab: &Lab) -> Result<Report> {
 fn cmd_image_ls() -> Result<Report> {
     let images: Vec<Value> = image::list()?
         .into_iter()
-        .map(|i| json!({ "date": i.date, "kind": i.kind, "path": i.path.display().to_string() }))
+        .map(|i| json!({ "date": i.date, "version": i.version, "kind": i.kind, "path": i.path.display().to_string() }))
         .collect();
     ok("image-ls", json!({ "images": images }))
 }

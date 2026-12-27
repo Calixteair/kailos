@@ -12,8 +12,10 @@ pub enum LabError {
     StepFailed {
         /// Name of the failing step.
         step: String,
-        /// What went wrong.
+        /// What went wrong (names the full output log when one was saved).
         detail: String,
+        /// Host path of the saved guest output of the failure, if any.
+        log: Option<String>,
     },
     /// Lab or environment error; exit code 125.
     Env(String),
@@ -47,7 +49,7 @@ impl LabError {
 impl fmt::Display for LabError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::StepFailed { step, detail } => write!(f, "step `{step}` failed: {detail}"),
+            Self::StepFailed { step, detail, .. } => write!(f, "step `{step}` failed: {detail}"),
             Self::Env(msg) | Self::Kvm(msg) | Self::Usage(msg) => f.write_str(msg),
             Self::Limit { name, detail } => write!(f, "limit `{name}` exceeded: {detail}"),
             Self::NotFound(what) => write!(f, "not found: {what}"),
@@ -74,6 +76,7 @@ mod tests {
         let step = LabError::StepFailed {
             step: "s".into(),
             detail: "d".into(),
+            log: None,
         };
         let limit = LabError::Limit {
             name: "max_vms".into(),
@@ -98,6 +101,7 @@ mod tests {
         let step = LabError::StepFailed {
             step: "boot".into(),
             detail: "timeout".into(),
+            log: None,
         };
         assert!(step.to_string().contains("boot"));
     }

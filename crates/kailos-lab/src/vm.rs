@@ -26,7 +26,8 @@ use procs::{Procs, Signal};
 /// OVMF variables template copied into every VM.
 pub const OVMF_VARS_TEMPLATE: &str = "/usr/share/edk2/x64/OVMF_VARS.4m.fd";
 /// Disk space reserved for the growth of a new VM, counted against `disk_gb`.
-pub const NEW_VM_RESERVE_BYTES: u64 = 512 << 20;
+/// The disk can grow up to 8 GiB and the Hyprland scenario writes about 2 GiB.
+pub const NEW_VM_RESERVE_BYTES: u64 = 3 << 30;
 
 /// File of the VM directory that marks a VM created without a display device.
 const NO_DISPLAY: &str = "no-display";

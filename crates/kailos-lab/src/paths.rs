@@ -4,6 +4,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use crate::error::{LabError, Result};
+use crate::seed;
 
 /// Environment variable of the data root.
 pub const DATA_ENV: &str = "KAILOS_LAB_DATA";
@@ -104,7 +105,14 @@ impl Paths {
 
     /// Ready image of an archive date.
     pub fn ready_image(&self, date: &str) -> PathBuf {
-        self.ready_dir().join(format!("{date}.qcow2"))
+        self.ready_image_version(date, seed::VERSION)
+    }
+
+    /// Ready image of `date` provisioned with `version`: `<date>-v<version>.qcow2`.
+    /// The version is in the name so an image a VM is backed by is never
+    /// rebuilt in place.
+    pub fn ready_image_version(&self, date: &str, version: u32) -> PathBuf {
+        self.ready_dir().join(format!("{date}-v{version}.qcow2"))
     }
 
     /// Directory holding all VMs.
@@ -236,7 +244,7 @@ mod tests {
         );
         assert_eq!(
             p.ready_image("2026-12-01"),
-            Path::new("/data/images/ready/2026-12-01.qcow2")
+            Path::new("/data/images/ready/2026-12-01-v3.qcow2")
         );
         assert_eq!(
             p.disk("vm1").unwrap(),

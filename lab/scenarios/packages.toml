@@ -55,8 +55,9 @@ name = "install bats"
 exec = ["sudo", "pacman", "-Sy", "--noconfirm", "--needed", "bats", "bats-assert", "bats-support"]
 timeout = 300
 
-# The last stdout line is `<n>`: the tests that passed. A single failed test
-# fails the step (and its output is shown by --print-output-on-failure).
+# The last stdout line is `<n>`: the tests that passed, `# skip` ones excluded
+# (`skipped <n>` is printed before it). A single failed test fails the step;
+# only its `not ok` blocks go to stderr (the lab keeps the full log).
 [[step]]
 name = "package tests"
 exec = ["sudo", "sh", "-c", """
@@ -64,9 +65,13 @@ set -eu
 log=$(mktemp)
 status=0
 env KAILOS_PKG_TEST=1 bats --print-output-on-failure /packaging/tests >"$log" 2>&1 || status=$?
-cat "$log" >&2
-[ "$status" -eq 0 ] || exit "$status"
-grep -c '^ok ' "$log"
+if [ "$status" -ne 0 ]; then
+    awk '/^not ok / { show = 1; print; next } /^(ok|not ok) / { show = 0 } show' "$log" >&2
+    grep -q '^not ok ' "$log" || tail -n 20 "$log" >&2
+    exit "$status"
+fi
+echo "skipped $(grep -c '^ok .*# skip' "$log" || true)"
+grep '^ok ' "$log" | grep -vc '# skip' || true
 """]
 timeout = 900
 report = { key = "tests", stdout = "last_line" }

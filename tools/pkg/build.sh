@@ -169,6 +169,8 @@ build_as_root() {
     [[ "$mode" == release ]] && out=out/release
     mkdir -p out
     publish "$work/${out#out/}" "$out"
+    # Lets tools/pkg/test.sh tell which commit the test repository was built from.
+    [[ "$mode" == release ]] || git rev-parse HEAD >"$out/.source-commit"
     echo "build.sh: $(find "$out" -name '*.pkg.tar.zst' | wc -l) packages in $out/"
 }
 

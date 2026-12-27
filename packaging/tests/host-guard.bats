@@ -22,7 +22,7 @@ setup() {
     assert_success
     run grep -F -e '-e /run/.containerenv' /packaging/tests/helper.bash
     assert_success
-    run grep -F -e '-e /etc/kailos-lab-vm ]] && systemd-detect-virt --vm' /packaging/tests/helper.bash
+    run grep -F -e 'cat /etc/kailos-lab-vm 2>/dev/null)" == kailos-lab ]] && systemd-detect-virt --vm' /packaging/tests/helper.bash
     assert_success
 }
 
@@ -42,9 +42,25 @@ probe_guard() {
 
 # verifies: SPEC-0006/AC-5
 @test "the lab VM file without a hypervisor reported by systemd refuses" {
-    probe_guard 's|/run/.containerenv|/nonexistent/containerenv|; s|/etc/kailos-lab-vm|/etc/hostname|; s|systemd-detect-virt --vm|false|'
+    echo kailos-lab >"$BATS_TEST_TMPDIR/marker"
+    probe_guard "s|/run/.containerenv|/nonexistent/containerenv|; s|/etc/kailos-lab-vm|$BATS_TEST_TMPDIR/marker|; s|systemd-detect-virt --vm|false|"
     assert_failure
     assert_output --partial "refusing to run outside the package test container or VM"
+}
+
+# verifies: SPEC-0006/AC-5
+@test "a lab VM file with other content refuses even with a hypervisor" {
+    echo something-else >"$BATS_TEST_TMPDIR/marker"
+    probe_guard "s|/run/.containerenv|/nonexistent/containerenv|; s|/etc/kailos-lab-vm|$BATS_TEST_TMPDIR/marker|; s|systemd-detect-virt --vm|true|"
+    assert_failure
+    assert_output --partial "refusing to run outside the package test container or VM"
+}
+
+# verifies: SPEC-0006/AC-5
+@test "the lab VM file with the lab content and a hypervisor is accepted" {
+    echo kailos-lab >"$BATS_TEST_TMPDIR/marker"
+    probe_guard "s|/run/.containerenv|/nonexistent/containerenv|; s|/etc/kailos-lab-vm|$BATS_TEST_TMPDIR/marker|; s|systemd-detect-virt --vm|true|"
+    assert_success
 }
 
 # verifies: SPEC-0003/AC-7

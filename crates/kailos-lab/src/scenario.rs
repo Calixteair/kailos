@@ -408,6 +408,9 @@ pub trait Bed {
     fn reboot(&self, vm: &str, timeout: Duration) -> Result<()>;
     /// Save a snapshot and start the VM again, waiting at most `timeout`.
     fn snap(&self, vm: &str, name: &str, timeout: Duration) -> Result<()>;
+    /// Save the guest output of a failed step as `<name>.log` in the output
+    /// directory of the VM; returns the host path.
+    fn save_log(&self, vm: &str, name: &str, stdout: &str, stderr: &str) -> Result<String>;
     /// Sleep between two attempts of a `wait` step.
     fn pause(&self, duration: Duration);
 }
@@ -421,12 +424,17 @@ pub struct StepResult {
     pub output: Option<String>,
     /// The step failed and its fallback steps made up for it.
     pub recovered: bool,
+    /// Why the step failed, for a recovered step.
+    pub error: Option<String>,
+    /// This is a fallback step of the previous recovered step.
+    pub fallback: bool,
 }
 
 /// What a scenario run produced.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RunOutcome {
-    /// Steps that went through, in order (fallback steps are not listed).
+    /// Steps that went through, in order; the fallback steps of a recovered
+    /// step follow it, marked `fallback`.
     pub steps: Vec<StepResult>,
     /// Keys set by successful steps; a later step overwrites a key.
     pub report: BTreeMap<String, String>,
@@ -439,46 +447,91 @@ struct Ran {
     stdout: Option<String>,
 }
 
+/// Why a step failed, and the guest output (stdout, stderr) of the last
+/// attempt when there was one.
+struct Failure {
+    detail: String,
+    output: Option<(String, String)>,
+    log: Option<String>,
+}
+
+impl Failure {
+    fn new(detail: impl std::fmt::Display) -> Self {
+        Self {
+            detail: detail.to_string(),
+            output: None,
+            log: None,
+        }
+    }
+
+    fn with_output(detail: String, out: &GuestOutput) -> Self {
+        Self {
+            output: Some((out.stdout.clone(), out.stderr.clone())),
+            ..Self::new(detail)
+        }
+    }
+}
+
 /// Run `steps` in order. A failed step runs its fallback steps, if any, and
 /// the scenario goes on; the first failure without a way out stops it and
 /// names its step (a failing fallback step names itself).
+///
+/// The full guest output of a failed `exec` or `wait` step is saved as
+/// `step-<n>.log` (`n` is the 1-based position of the step; a fallback step
+/// is `step-<n>-else-<m>.log`); the detail of the failure names the file.
 pub fn run_steps(bed: &dyn Bed, vm: &str, steps: &[Step]) -> Result<RunOutcome> {
     let mut run = RunOutcome::default();
-    for step in steps {
-        let failed = |step: &Step, detail| LabError::StepFailed {
+    for (index, step) in steps.iter().enumerate() {
+        let n = index + 1;
+        let failed = |step: &Step, f: Failure| LabError::StepFailed {
             step: step.name.clone(),
-            detail,
+            detail: f.detail,
+            log: f.log,
         };
-        let (output, recovered) = match attempt(bed, vm, step, &mut run.report) {
-            Ok(output) => (output, false),
-            Err(detail) if step.fallback.is_empty() => return Err(failed(step, detail)),
-            Err(_) => {
-                for fallback in &step.fallback {
-                    attempt(bed, vm, fallback, &mut run.report)
-                        .map_err(|detail| failed(fallback, detail))?;
+        match attempt(bed, vm, step, &format!("step-{n}"), &mut run.report) {
+            Ok(output) => run.steps.push(result(step, output, None, false)),
+            Err(f) if step.fallback.is_empty() => return Err(failed(step, f)),
+            Err(f) => {
+                run.steps.push(result(step, None, Some(f.detail), false));
+                for (m, fallback) in step.fallback.iter().enumerate() {
+                    let log = format!("step-{n}-else-{}", m + 1);
+                    let output = attempt(bed, vm, fallback, &log, &mut run.report)
+                        .map_err(|f| failed(fallback, f))?;
+                    run.steps.push(result(fallback, output, None, true));
                 }
-                (None, true)
             }
-        };
-        run.steps.push(StepResult {
-            name: step.name.clone(),
-            output,
-            recovered,
-        });
+        }
     }
     Ok(run)
 }
 
-/// Run one step, check what it produced, then record its report key.
+fn result(
+    step: &Step,
+    output: Option<String>,
+    error: Option<String>,
+    fallback: bool,
+) -> StepResult {
+    StepResult {
+        name: step.name.clone(),
+        output,
+        recovered: error.is_some(),
+        error,
+        fallback,
+    }
+}
+
+/// Run one step, check what it produced, then record its report key. The
+/// guest output of a failure is saved under the name `log`.
 fn attempt(
     bed: &dyn Bed,
     vm: &str,
     step: &Step,
+    log: &str,
     report: &mut BTreeMap<String, String>,
-) -> std::result::Result<Option<String>, String> {
-    let ran = run_step(bed, vm, step)?;
+) -> std::result::Result<Option<String>, Failure> {
+    let ran = run_step(bed, vm, step).map_err(|f| save_output(bed, vm, log, f))?;
     if let (Some(Check::NotUniform), Some(path)) = (step.check, &ran.output) {
-        bed.not_uniform(path).map_err(|e| e.to_string())?;
+        bed.not_uniform(path).map_err(Failure::new)?;
     }
     match &step.report {
         Some(ReportRule::Value { key, value }) => {
@@ -493,6 +546,21 @@ fn attempt(
         None => {}
     }
     Ok(ran.output)
+}
+
+/// Save the guest output of a failure and name the file in its detail.
+fn save_output(bed: &dyn Bed, vm: &str, log: &str, mut failure: Failure) -> Failure {
+    let Some((stdout, stderr)) = failure.output.take() else {
+        return failure;
+    };
+    match bed.save_log(vm, log, &stdout, &stderr) {
+        Ok(path) => {
+            failure.detail = format!("{} (full output: {path})", failure.detail);
+            failure.log = Some(path);
+        }
+        Err(err) => failure.detail = format!("{} (output not saved: {err})", failure.detail),
+    }
+    failure
 }
 
 /// The last non-empty line of `text`, trimmed (empty when there is none).
@@ -511,30 +579,32 @@ fn brief(text: &str) -> String {
     flat.chars().skip(skip).collect()
 }
 
-fn run_step(bed: &dyn Bed, vm: &str, step: &Step) -> std::result::Result<Ran, String> {
+fn run_step(bed: &dyn Bed, vm: &str, step: &Step) -> std::result::Result<Ran, Failure> {
     let timeout = step.timeout;
-    let failed = |e: LabError| e.to_string();
-    let plain = |r: Result<()>| r.map(|()| Ran::default()).map_err(|e| e.to_string());
+    let plain = |r: Result<()>| r.map(|()| Ran::default()).map_err(Failure::new);
     let shown = |r: Result<String>| {
         r.map(|path| Ran {
             output: Some(path),
             stdout: None,
         })
-        .map_err(|e| e.to_string())
+        .map_err(Failure::new)
     };
     match &step.action {
         Action::Exec { argv, expect_code } => {
-            let out = bed.exec(vm, argv, timeout).map_err(failed)?;
+            let out = bed.exec(vm, argv, timeout).map_err(Failure::new)?;
             if out.code == *expect_code {
                 return Ok(Ran {
                     output: None,
                     stdout: Some(out.stdout),
                 });
             }
-            Err(format!(
-                "exit code {} (expected {expect_code}): {}",
-                out.code,
-                brief(&out.stderr)
+            Err(Failure::with_output(
+                format!(
+                    "exit code {} (expected {expect_code}): {}",
+                    out.code,
+                    brief(&out.stderr)
+                ),
+                &out,
             ))
         }
         Action::Wait { argv } => wait(bed, vm, argv, timeout).map(|stdout| Ran {
@@ -557,17 +627,24 @@ fn wait(
     vm: &str,
     argv: &[String],
     timeout: Duration,
-) -> std::result::Result<String, String> {
+) -> std::result::Result<String, Failure> {
     let deadline = Instant::now() + timeout;
     loop {
         let remaining = deadline.saturating_duration_since(Instant::now());
-        let last = match bed.exec(vm, argv, remaining.max(Duration::from_secs(1))) {
+        let (last, output) = match bed.exec(vm, argv, remaining.max(Duration::from_secs(1))) {
             Ok(out) if out.code == 0 => return Ok(out.stdout),
-            Ok(out) => format!("exit code {}: {}", out.code, brief(&out.stderr)),
-            Err(err) => err.to_string(),
+            Ok(out) => (
+                format!("exit code {}: {}", out.code, brief(&out.stderr)),
+                Some(out),
+            ),
+            Err(err) => (err.to_string(), None),
         };
         if Instant::now() >= deadline {
-            return Err(format!("timed out after {}s: {last}", timeout.as_secs()));
+            let detail = format!("timed out after {}s: {last}", timeout.as_secs());
+            return Err(match output {
+                Some(out) => Failure::with_output(detail, &out),
+                None => Failure::new(detail),
+            });
         }
         bed.pause(WAIT_POLL);
     }

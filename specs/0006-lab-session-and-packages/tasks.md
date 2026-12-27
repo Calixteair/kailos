@@ -60,7 +60,7 @@ report = { key = "tests", stdout = "last_line" }         # trimmed last non-empt
 
 **Result**: `run` and `smoke` add `data.report` (object of string values, `{}` when empty) and `data.steps[].recovered` (bool). Human text ends with one `key: value` line per reported key, sorted by key.
 
-**VM marker** (`seed.rs`, `image.rs`): the ready image provisioning writes `/etc/kailos-lab-vm` (content `kailos-lab`, mode 0644, root-owned). `seed::VERSION: u32` (3 at the end of this spec, 2 in the first draft of this contract); the ready image `ready/<date>.qcow2` gets a side file `ready/<date>.seed` holding it. A ready image whose side file is missing or holds another version is treated as absent (rebuilt, the old one pruned by the rules of SPEC-0005).
+**VM marker** (`seed.rs`, `image.rs`): the ready image provisioning writes `/etc/kailos-lab-vm` (content `kailos-lab`, mode 0644, root-owned). `seed::VERSION: u32` (3 at the end of this spec, 2 in the first draft of this contract); the ready image is named `ready/<date>-v<VERSION>.qcow2` (a side file `.seed` in the first implementation; replaced after review because a rebuild overwrote an image still backing a VM). An image of another version is never reused nor overwritten; it is pruned by the rules of SPEC-0005 once unused.
 
 **Package guard** (`packaging/tests/helper.bash`): runs when `KAILOS_PKG_TEST=1` AND (`/run/.containerenv` exists OR (`/etc/kailos-lab-vm` exists AND `systemd-detect-virt --vm` succeeds)). The refusal message stays `refusing to run outside the package test container or VM (use: just package-test)`.
 

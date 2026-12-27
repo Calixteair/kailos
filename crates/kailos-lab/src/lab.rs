@@ -277,7 +277,15 @@ impl Lab<'_> {
             let steps: Vec<Value> = run
                 .steps
                 .into_iter()
-                .map(|s| json!({ "name": s.name, "output": s.output, "recovered": s.recovered }))
+                .map(|s| {
+                    json!({
+                        "name": s.name,
+                        "output": s.output,
+                        "recovered": s.recovered,
+                        "error": s.error,
+                        "fallback": s.fallback,
+                    })
+                })
                 .collect();
             json!({ "vm": vm.name, "kept": keep, "steps": steps, "report": run.report })
         })
@@ -293,7 +301,8 @@ impl Lab<'_> {
         }
     }
 
-    /// Save the serial log and a last screenshot; names what was saved.
+    /// Save the serial log and a last screenshot; names what was saved, with the
+    /// log of the failed step (`failed_log`) when it has one.
     fn keep_evidence(&self, vm: &str, error: &LabError) -> Value {
         let serial = self.save_serial_log(vm).ok();
         let shot = self
@@ -303,13 +312,14 @@ impl Lab<'_> {
             .map(|dir| dir.join(LAST_SHOT))
             .ok()
             .and_then(|path| self.shot(vm, Some(&path)).ok());
-        let step = match error {
-            LabError::StepFailed { step, .. } => Some(step.as_str()),
-            _ => None,
+        let (step, failed_log) = match error {
+            LabError::StepFailed { step, log, .. } => (Some(step.as_str()), log.as_deref()),
+            _ => (None, None),
         };
         json!({
             "vm": vm,
             "step": step,
+            "failed_log": failed_log,
             "serial_log": serial.map(|p| self.host_path(&p)),
             "screenshot": shot.map(|p| self.host_path(&p)),
         })
@@ -366,6 +376,15 @@ impl Bed for Lab<'_> {
         snap::save(&self.ctx, vm, name)?;
         self.ctx.start(vm)?;
         guest::wait_ssh(&self.ctx, vm, timeout)
+    }
+
+    fn save_log(&self, vm: &str, name: &str, stdout: &str, stderr: &str) -> Result<String> {
+        let dest = self.ctx.paths.out_dir(vm)?.join(format!("{name}.log"));
+        ensure_parent(&dest)?;
+        let text = format!("--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}\n");
+        std::fs::write(&dest, text)
+            .map_err(|e| LabError::Env(format!("cannot write {}: {e}", dest.display())))?;
+        Ok(self.host_path(&dest))
     }
 
     fn pause(&self, duration: Duration) {

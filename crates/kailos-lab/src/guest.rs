@@ -460,7 +460,7 @@ mod tests {
         assert!(err.to_string().contains("timed out after 9s"), "{err}");
     }
 
-    // verifies: SPEC-0006/AC-1
+    // verifies: internal — scp command construction
     #[test]
     fn push_copies_directories_and_pull_reads_the_guest() {
         let bed = Running::new();

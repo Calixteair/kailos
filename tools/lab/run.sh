@@ -97,13 +97,25 @@ build_image() {
     printf '%s' "$lab"
 }
 
+# True when the existing container mounts this checkout at /repo. A container
+# keeps the mount it was created with: another worktree would test the wrong tree.
+container_mounts_root() {
+    local source
+    source="$(podman inspect --format '{{range .Mounts}}{{if eq .Destination "/repo"}}{{.Source}}{{end}}{{end}}' "$container")"
+    [[ "$source" == "$root" ]]
+}
+
 # Starts the container, or reuses it. The total memory is every VM plus a margin
 # for QEMU and kailos-lab themselves.
 ensure_container() {
     local image="$1" vms mem cpus
     if podman container exists "$container"; then
-        podman start "$container" >/dev/null
-        return 0
+        if container_mounts_root; then
+            podman start "$container" >/dev/null
+            return 0
+        fi
+        echo "run.sh: the $container container was created for another checkout: recreating it (volumes kept)" >&2
+        podman rm --force --time 0 "$container" >/dev/null
     fi
     vms="$(limit max_vms 3)"
     mem="$(limit memory_mb 4096)"

@@ -6,7 +6,7 @@
 #              files mounted read-only
 # Pacman, the keyring and /etc only ever exist in that container or VM. The
 # packages and the signed test repository are built first when out/repo/ is
-# missing or older than packaging/.
+# missing, older than packaging/ or built from another commit than HEAD.
 #
 # Usage: tools/pkg/test.sh [--lane vm|container] [--repo-setup]
 #   --lane         force a lane (default: vm when KVM is usable, else container)
@@ -51,16 +51,36 @@ case "$script" in
 esac
 root="$(cd "$script_dir/../.." && pwd)"
 
-# True when the KVM device is readable and writable.
+# True when the KVM device is a character device, readable and writable.
 kvm_usable() {
     local dev="${KAILOS_LAB_KVM_DEVICE:-/dev/kvm}"
-    [[ -r "$dev" && -w "$dev" ]]
+    [[ -c "$dev" && -r "$dev" && -w "$dev" ]]
+}
+
+# Says so when sources that build.sh packages (from HEAD) have local changes.
+warn_uncommitted() {
+    command -v git >/dev/null 2>&1 || return 0
+    if [[ -n "$(git -C "$root" status --porcelain -- crates packaging installer tools/pkg 2>/dev/null)" ]]; then
+        echo "package-test: uncommitted changes are not packaged (build.sh packages HEAD)"
+    fi
+}
+
+# True when out/repo/ exists, is newer than packaging/ and was built from the
+# current HEAD. Without git or without the marker, it is not current.
+repo_current() {
+    local db="$root/out/repo/kailos.db" marker="$root/out/repo/.source-commit" head
+    [[ -f "$db" && -f "$marker" ]] || return 1
+    [[ -z "$(find "$root/packaging" -newer "$db" -print -quit)" ]] || return 1
+    command -v git >/dev/null 2>&1 || return 1
+    head="$(git -C "$root" rev-parse HEAD 2>/dev/null)" || return 1
+    [[ -n "$head" && "$(cat "$marker")" == "$head" ]]
 }
 
 # Build the packages and the test repository unless out/repo/ is current.
 ensure_repo() {
     local db="$root/out/repo/kailos.db"
-    if [[ -f "$db" && -z "$(find "$root/packaging" -newer "$db" -print -quit)" ]]; then
+    warn_uncommitted
+    if repo_current; then
         return 0
     fi
     (cd "$root" && tools/dev/run.sh tools/pkg/build.sh)
@@ -82,15 +102,15 @@ container_lane() {
 # VM lane: scenario `packages` through the lab wrapper. Its human output ends
 # with `tests: <n>`.
 vm_lane() {
-    local log status=0 count
-    log="$(mktemp)"
+    local status=0 count
+    log="$(mktemp)"  # global: the EXIT trap runs after this function's locals are gone
+    trap 'rm -f "$log"' EXIT
+    trap 'exit 130' INT TERM
     "$root/tools/lab/run.sh" run packages | tee "$log" || status=$?
     count="$(sed -n 's/^tests: \([0-9][0-9]*\)$/\1/p' "$log" | tail -n 1)"
-    rm -f "$log"
-    if [[ "$status" -eq 0 && -n "$count" ]]; then
-        echo "package-test: $count tests passed in a VM"
-    fi
-    exit "$status"
+    [[ "$status" -eq 0 ]] || exit "$status"
+    [[ -n "$count" ]] || die "the VM run succeeded but reported no 'tests: <n>' line; the result cannot be trusted"
+    echo "package-test: $count tests passed in a VM"
 }
 
 # Sets lane (default chosen from KVM) and repo_setup from the arguments.
@@ -123,10 +143,10 @@ parse_args() {
 
 main() {
     local lane repo_setup
-    parse_args "$@"
     if [[ -e "${KAILOS_PKG_CONTAINERENV:-/run/.containerenv}" || "${KAILOS_DEV_CONTAINER:-}" == 1 ]]; then
         die "run it on the host: it starts its own container or VM (needs podman)"
     fi
+    parse_args "$@"
     ensure_repo
     if [[ "$lane" == vm ]]; then
         vm_lane

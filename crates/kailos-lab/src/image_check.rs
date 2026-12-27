@@ -12,6 +12,11 @@ fn unreadable(path: &Path, err: impl std::fmt::Display) -> LabError {
     LabError::Env(format!("cannot read the PNG {}: {err}", path.display()))
 }
 
+/// Largest side of a screenshot that is checked, in pixels.
+const MAX_SIDE: u32 = 8192;
+/// Largest decoded buffer of a screenshot that is checked, in bytes.
+const MAX_BUFFER: usize = 256 << 20;
+
 /// Values of one pixel as `rrggbb`; grey levels are repeated, alpha is left out.
 fn hex(color: ColorType, pixel: &[u8]) -> String {
     match color {
@@ -30,9 +35,19 @@ pub fn not_uniform(path: &Path) -> Result<()> {
     let mut decoder = Decoder::new(BufReader::new(file));
     decoder.set_transformations(Transformations::normalize_to_color8());
     let mut reader = decoder.read_info().map_err(|e| unreadable(path, e))?;
+    let (width, height) = reader.info().size();
+    let too_large = || {
+        LabError::Env(format!(
+            "screenshot is too large to check ({width}x{height})"
+        ))
+    };
+    if width > MAX_SIDE || height > MAX_SIDE {
+        return Err(too_large());
+    }
     let size = reader
         .output_buffer_size()
-        .ok_or_else(|| unreadable(path, "image too large"))?;
+        .filter(|size| *size <= MAX_BUFFER)
+        .ok_or_else(too_large)?;
     let mut buf = vec![0; size];
     let info = reader
         .next_frame(&mut buf)
@@ -78,6 +93,48 @@ mod tests {
         }
         enc.write_header().unwrap().write_image_data(data).unwrap();
         path
+    }
+
+    /// CRC-32 of PNG chunks (bitwise, small inputs only).
+    fn crc32(data: &[u8]) -> u32 {
+        let mut crc = !0u32;
+        for byte in data {
+            crc ^= u32::from(*byte);
+            for _ in 0..8 {
+                crc = if crc & 1 == 1 {
+                    (crc >> 1) ^ 0xedb8_8320
+                } else {
+                    crc >> 1
+                };
+            }
+        }
+        !crc
+    }
+
+    // verifies: SPEC-0006/AC-4
+    #[test]
+    fn a_huge_declared_size_is_refused_before_allocating() {
+        let dir = TempDir::new("img");
+        let path = dir.path().join("huge.png");
+        let chunk = |kind: &[u8], data: &[u8]| {
+            let mut out = u32::try_from(data.len()).unwrap().to_be_bytes().to_vec();
+            let mut body = kind.to_vec();
+            body.extend_from_slice(data);
+            out.extend_from_slice(&body);
+            out.extend_from_slice(&crc32(&body).to_be_bytes());
+            out
+        };
+        let mut ihdr = Vec::new();
+        ihdr.extend_from_slice(&60_000u32.to_be_bytes());
+        ihdr.extend_from_slice(&60_000u32.to_be_bytes());
+        ihdr.extend_from_slice(&[8, 2, 0, 0, 0]);
+        let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+        bytes.extend(chunk(b"IHDR", &ihdr));
+        bytes.extend(chunk(b"IDAT", &[0x78, 0x9c, 0x03, 0x00]));
+        bytes.extend(chunk(b"IEND", &[]));
+        std::fs::write(&path, bytes).unwrap();
+        let err = not_uniform(&path).unwrap_err().to_string();
+        assert_eq!(err, "screenshot is too large to check (60000x60000)");
     }
 
     // verifies: SPEC-0006/AC-4

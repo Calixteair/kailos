@@ -106,6 +106,11 @@ impl Bed for FakeBed {
         Ok(())
     }
 
+    fn save_log(&self, vm: &str, name: &str, stdout: &str, stderr: &str) -> Result<String> {
+        self.log(format!("save_log {name} [{stdout}] [{stderr}]"));
+        Ok(format!("out/lab/{vm}/{name}.log"))
+    }
+
     fn pause(&self, _duration: Duration) {
         std::thread::sleep(Duration::from_millis(5));
     }
@@ -129,6 +134,72 @@ name = "third"
 exec = ["echo", "three"]
 "#;
 
+// verifies: SPEC-0006/AC-4
+#[test]
+fn a_failed_step_saves_its_full_output_and_names_the_file() {
+    let bed = FakeBed {
+        codes: vec![("false", 1)],
+        stdouts: vec![("false", "out text")],
+        ..FakeBed::default()
+    };
+    let err = run_steps(&bed, "vm", &parse(THREE_STEPS).steps).unwrap_err();
+    let LabError::StepFailed { detail, log, .. } = &err else {
+        panic!("expected StepFailed, got {err}");
+    };
+    assert!(
+        detail.ends_with("(full output: out/lab/vm/step-2.log)"),
+        "{detail}"
+    );
+    assert_eq!(log.as_deref(), Some("out/lab/vm/step-2.log"));
+    assert!(
+        bed.calls()
+            .contains(&"save_log step-2 [out text] [boom]".to_string())
+    );
+}
+
+// verifies: SPEC-0006/AC-4
+#[test]
+fn a_timed_out_wait_saves_the_last_attempt_output() {
+    let bed = FakeBed {
+        codes: vec![("never", 1)],
+        ..FakeBed::default()
+    };
+    let scenario = parse("[[step]]\nname = \"boot\"\nwait = [\"never\"]\ntimeout = 1\n");
+    let LabError::StepFailed { detail, log, .. } =
+        run_steps(&bed, "vm", &scenario.steps).unwrap_err()
+    else {
+        panic!("expected StepFailed");
+    };
+    assert!(
+        detail.contains("(full output: out/lab/vm/step-1.log)"),
+        "{detail}"
+    );
+    assert_eq!(log.as_deref(), Some("out/lab/vm/step-1.log"));
+}
+
+// verifies: SPEC-0006/AC-4
+#[test]
+fn a_recovered_pull_lists_its_fallback_output() {
+    let bed = FakeBed {
+        uniform: vec!["out/lab/vm/black.png"],
+        ..FakeBed::default()
+    };
+    let scenario = parse(
+        r#"
+[[step]]
+name = "fetch"
+pull = { src = "/tmp/black.png", label = "black" }
+check = "not_uniform"
+else = [{ name = "again", pull = { src = "/tmp/b.png", label = "again" } }]
+"#,
+    );
+    let run = run_steps(&bed, "vm", &scenario.steps).unwrap();
+    assert_eq!(run.steps.len(), 2);
+    assert!(run.steps[0].error.as_deref().unwrap().contains("uniform"));
+    assert!(run.steps[1].fallback);
+    assert_eq!(run.steps[1].output.as_deref(), Some("out/lab/vm/again.png"));
+}
+
 // verifies: SPEC-0005/AC-8
 #[test]
 fn stops_at_first_failed_step() {
@@ -138,7 +209,7 @@ fn stops_at_first_failed_step() {
     };
     let scenario = parse(THREE_STEPS);
     let err = run_steps(&bed, "vm", &scenario.steps).unwrap_err();
-    let LabError::StepFailed { step, detail } = &err else {
+    let LabError::StepFailed { step, detail, .. } = &err else {
         panic!("expected StepFailed, got {err}");
     };
     assert_eq!(step, "second");
@@ -147,7 +218,7 @@ fn stops_at_first_failed_step() {
     assert_eq!(err.exit_code(), 1);
     assert_eq!(
         bed.calls(),
-        ["exec echo one", "exec false"],
+        ["exec echo one", "exec false", "save_log step-2 [] [boom]"],
         "third never runs"
     );
 }
@@ -215,7 +286,8 @@ fn wait_times_out_and_names_its_step() {
         ..FakeBed::default()
     };
     let scenario = parse("[[step]]\nname = \"boot\"\nwait = [\"never\"]\ntimeout = 1\n");
-    let LabError::StepFailed { step, detail } = run_steps(&bed, "vm", &scenario.steps).unwrap_err()
+    let LabError::StepFailed { step, detail, .. } =
+        run_steps(&bed, "vm", &scenario.steps).unwrap_err()
     else {
         panic!("expected StepFailed");
     };
@@ -310,14 +382,34 @@ fn a_fallback_recovers_the_step_and_the_scenario_goes_on() {
     let run = run_steps(&bed, "vm", &parse(FALLBACK).steps).unwrap();
     assert_eq!(
         bed.calls(),
-        ["exec primary", "exec planb", "exec planc", "exec after"]
+        [
+            "exec primary",
+            "save_log step-1 [] [boom]",
+            "exec planb",
+            "exec planc",
+            "exec after"
+        ]
     );
-    let recovered: Vec<_> = run
+    let listed: Vec<_> = run
         .steps
         .iter()
-        .map(|s| (s.name.as_str(), s.recovered))
+        .map(|s| (s.name.as_str(), s.recovered, s.fallback))
         .collect();
-    assert_eq!(recovered, [("primary", true), ("after", false)]);
+    assert_eq!(
+        listed,
+        [
+            ("primary", true, false),
+            ("plan b", false, true),
+            ("plan c", false, true),
+            ("after", false, false)
+        ]
+    );
+    let error = run.steps[0].error.as_deref().unwrap();
+    assert!(error.contains("exit code 1"), "{error}");
+    assert!(
+        error.contains("full output: out/lab/vm/step-1.log"),
+        "{error}"
+    );
     assert_eq!(
         run.report["output"], "fallback",
         "the failed step reports nothing"
@@ -342,12 +434,21 @@ fn a_failing_fallback_stops_the_scenario_and_names_itself() {
         ..FakeBed::default()
     };
     let err = run_steps(&bed, "vm", &parse(FALLBACK).steps).unwrap_err();
-    let LabError::StepFailed { step, detail } = &err else {
+    let LabError::StepFailed { step, detail, .. } = &err else {
         panic!("expected StepFailed, got {err}");
     };
     assert_eq!(step, "plan b");
     assert!(detail.contains("exit code 2"), "{detail}");
-    assert_eq!(bed.calls(), ["exec primary", "exec planb"]);
+    assert_eq!(
+        bed.calls(),
+        [
+            "exec primary",
+            "save_log step-1 [] [boom]",
+            "exec planb",
+            "save_log step-1-else-1 [] [boom]"
+        ]
+    );
+    assert!(detail.contains("out/lab/vm/step-1-else-1.log"), "{detail}");
 }
 
 // verifies: SPEC-0005/AC-8
@@ -362,7 +463,10 @@ fn a_step_without_fallback_still_stops_the_scenario() {
     );
     let err = run_steps(&bed, "vm", &parse(&text).steps).unwrap_err();
     assert!(err.to_string().contains("`second`"), "{err}");
-    assert_eq!(bed.calls(), ["exec echo one", "exec false"]);
+    assert_eq!(
+        bed.calls(),
+        ["exec echo one", "exec false", "save_log step-2 [] [boom]"]
+    );
 }
 
 // verifies: SPEC-0006/AC-3

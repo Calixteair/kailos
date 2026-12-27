@@ -1,7 +1,7 @@
 # Hyprland in a VM (SPEC-0006/AC-1 to AC-3): the desktop starts on the QEMU
 # virtual display without a GPU and a screenshot proves it. When no output
 # appears (no display device), Hyprland runs on a software DRM device instead.
-# The result reports `output`.
+# The result reports `output`, read from the outputs Hyprland really lists.
 
 [vm]
 memory = 4096
@@ -54,17 +54,28 @@ timeout = 60
 
 # Hyprland needs a DRM device. With the display device the VM has one. Without
 # it, Hyprland aborts at start: the fallback loads vkms (a software DRM device
-# whose virtual connector shows nothing), restarts the console login and reports
-# a headless output.
+# whose virtual connector shows nothing) and restarts the console login.
 [[step]]
 name = "hyprland answers"
 wait = ["lab-hypr", "hyprctl", "version"]
-timeout = 45
-report = { key = "output", value = "virtual-display" }
+timeout = 90
 else = [
     { name = "load vkms", exec = ["sudo", "sh", "-c", "modprobe vkms && systemctl reset-failed getty@tty1.service && systemctl restart getty@tty1.service"], timeout = 30 },
-    { name = "hyprland answers on a headless output", wait = ["lab-hypr", "hyprctl", "version"], timeout = 60, report = { key = "output", value = "headless" } },
+    { name = "hyprland answers on a headless output", wait = ["lab-hypr", "hyprctl", "version"], timeout = 60 },
 ]
+
+# QEMU's VGA output is named Virtual-<n>; vkms names its connector differently.
+[[step]]
+name = "name the output"
+exec = ["sh", "-c", """
+if lab-hypr hyprctl -j monitors | grep -q '"name": *"Virtual-'; then
+    echo virtual-display
+else
+    echo headless
+fi
+"""]
+timeout = 30
+report = { key = "output", stdout = "last_line" }
 
 [[step]]
 name = "an output is enabled"

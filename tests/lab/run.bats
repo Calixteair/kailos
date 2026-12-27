@@ -17,7 +17,7 @@ setup() {
     make_path
     : >"$work/kvm"
     export KAILOS_LAB_KVM_DEVICE="$work/kvm"
-    export FAKE_PODMAN_LOG="$calls"
+    export FAKE_PODMAN_LOG="$calls" FAKE_TREE="$tree"
 }
 
 # A podman that only logs its arguments, one call per line. `image exists`
@@ -31,6 +31,7 @@ printf '%s\n' "$*" >>"$FAKE_PODMAN_LOG"
 case "$1 $2" in
     "image exists") exit 0 ;;
     "container exists") [ "${FAKE_CONTAINER_EXISTS:-0}" = 1 ]; exit ;;
+    "inspect --format") printf '%s\n' "${FAKE_MOUNT_SOURCE:-$FAKE_TREE}"; exit 0 ;;
 esac
 case "$*" in
     *"kailos-lab --json ls"*) printf '%s\n' "${FAKE_LS_OUTPUT:-{\"ok\":true,\"data\":{\"vms\":[]}\}}" ;;
@@ -154,6 +155,18 @@ run_line() {
     assert_failure
     run grep -F "exec" "$calls"
     assert_success
+}
+
+# verifies: SPEC-0006/AC-5
+@test "a container created for another checkout is removed and recreated, volumes kept" {
+    FAKE_CONTAINER_EXISTS=1 FAKE_MOUNT_SOURCE="$work/other-tree" lab list
+    assert_success
+    assert_output --partial "another checkout"
+    run cat "$calls"
+    assert_line "rm --force --time 0 kailos-lab"
+    refute_output --partial "volume rm"
+    run grep -c '^run ' "$calls"
+    assert_output 1
 }
 
 # verifies: internal — wrapper plumbing: arguments reach kailos-lab

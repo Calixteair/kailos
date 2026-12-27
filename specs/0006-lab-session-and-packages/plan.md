@@ -27,12 +27,12 @@ A check `not_uniform` on a screenshot step decodes the PNG and fails when all pi
 - **No display device.** With `-vga none`, the QMP screendump returns a 640×384 console image that is not uniform, so `not_uniform` on it proves nothing. The scenario therefore also captures inside the guest with `grim` and brings the file out with a new `pull = { src, label }` step.
 - **Scenario format** gains `[vm] display` and `run … --no-display` (forces `display = false`), besides `else`, `report`, `pull` and `check = "not_uniform"`. `push` copies directories (`scp -r`: the destination must not exist, its parent must).
 - **Resolution.** `preferred` gave 1280×800: the configuration forces 1920x1080.
-- **Ready image.** It carries a provisioning version (`ready/<date>.seed`, `seed::VERSION` = 3); an image of another version is rebuilt. Its root disk is grown to 8 GiB (`ROOT_DISK_SIZE`) before provisioning: Hyprland did not fit in 1.8 GB.
+- **Ready image.** It carries a provisioning version in its file name (`ready/<date>-v<VERSION>.qcow2`, `seed::VERSION` = 3); an image of another version is never reused nor overwritten, so a VM built on it keeps its backing file, and it is pruned once unused. Its root disk is grown to 8 GiB (`ROOT_DISK_SIZE`) before provisioning: Hyprland did not fit in 1.8 GB.
 - **`justfile`** uses `set positional-arguments`, so `just lab exec vm -- sh -c 'a; b'` reaches the guest intact (the `;` part used to run on the host).
 
 ### Packages in a VM (AC-5, AC-6)
 The bats files of SPEC-0003 (`packaging/tests/`) run unchanged. `tools/pkg/test.sh` picks the lane:
-- both lanes first build the packages and the signed test repository with `tools/pkg/build.sh` when `out/repo/` is missing or older than `packaging/`, as the container lane of SPEC-0003 already does;
+- both lanes first build the packages and the signed test repository with `tools/pkg/build.sh` when `out/repo/` is missing or was built from another commit than `HEAD` (`out/repo/.source-commit`; `build.sh` packages `git archive HEAD`), and warn about uncommitted changes (amended 2026-12-27: SPEC-0003 only asked to run `just packages` first);
 - KVM usable: scenario `lab/scenarios/packages.toml` pushes `out/repo/`, `packaging/tests/` and `installer/` into a new VM, installs bats, runs the tests as root there;
 - otherwise: the container lane of SPEC-0003, after the line `package-test: KVM not usable, running in a container`. `--lane vm|container` forces one.
 

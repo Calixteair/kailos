@@ -39,6 +39,9 @@ const SECS_PER_DAY: u64 = 86_400;
 pub struct ImageInfo {
     /// Archive date, `YYYY-MM-DD`.
     pub date: String,
+    /// Provisioning version of a ready image (`<date>-v<N>.qcow2`); `None`
+    /// for a base image or a legacy ready image without a version.
+    pub version: Option<u32>,
     /// `base` or `ready`.
     pub kind: String,
     /// Location on the data volume.
@@ -90,7 +93,8 @@ fn clean_build_dirs(paths: &Paths) {
 
 /// [`ensure_ready`] with explicit paths and builder.
 ///
-/// Without a pinned date, the newest ready image is kept while it is at most
+/// Only images of the current provisioning version ([`seed::VERSION`]) are
+/// reused; others stay untouched until pruned. Without a pinned date, the newest ready image is kept while it is at most
 /// `max_age_days` old (by `clock`), else a new one is built first. With a
 /// pinned date the ready image of that date is built once and then reused.
 /// A build is refused when it would exceed the disk limit; after a build the
@@ -104,7 +108,7 @@ pub fn ensure_ready_with(
     let request = match &cfg.image.date {
         Some(date) => {
             let existing = paths.ready_image(date);
-            if existing.is_file() && seed_is_current(&existing) {
+            if existing.is_file() {
                 return Ok(existing);
             }
             BuildRequest {
@@ -124,27 +128,10 @@ pub fn ensure_ready_with(
     };
     prune::check_refresh(paths, &cfg.limits)?;
     let built = builder.build(&request)?;
-    write_seed_version(&built)?;
     if let Err(err) = prune::purge(paths, &built) {
         eprintln!("kailos-lab: cannot delete the unused images: {err}");
     }
     Ok(built)
-}
-
-/// Record the provisioning version of a freshly built ready image.
-fn write_seed_version(image: &Path) -> Result<()> {
-    let file = side(image, "seed");
-    fs::write(&file, format!("{}\n", seed::VERSION))
-        .map_err(|err| LabError::Env(format!("cannot write {}: {err}", file.display())))
-}
-
-/// Whether a ready image was built with the current provisioning: its `.seed`
-/// side file must exist and hold [`seed::VERSION`].
-fn seed_is_current(image: &Path) -> bool {
-    fs::read_to_string(side(image, "seed"))
-        .ok()
-        .and_then(|text| text.trim().parse::<u32>().ok())
-        == Some(seed::VERSION)
 }
 
 /// The newest ready image when it is at most `max_age_days` old.
@@ -160,7 +147,7 @@ fn fresh_ready(paths: &Paths, cfg: &LabConfig, clock: &dyn Clock) -> Result<Opti
 fn newest_ready(paths: &Paths) -> Result<Option<PathBuf>> {
     let mut best: Option<(SystemTime, PathBuf)> = None;
     for info in list_kind(&paths.ready_dir(), "ready")? {
-        if !seed_is_current(&info.path) {
+        if info.version != Some(seed::VERSION) {
             continue;
         }
         let modified = modified(&info.path)?;
@@ -231,23 +218,33 @@ fn list_kind(dir: &Path, kind: &str) -> Result<Vec<ImageInfo>> {
         .filter_map(|entry| entry.ok())
         .filter_map(|entry| {
             let path = entry.path();
-            let date = path
-                .file_name()?
-                .to_str()?
-                .strip_suffix(".qcow2")?
-                .to_string();
+            let stem = path.file_name()?.to_str()?.strip_suffix(".qcow2")?;
+            let (date, version) = split_version(stem, kind);
             Some(ImageInfo {
                 date,
+                version,
                 kind: kind.to_string(),
                 path,
             })
         })
         .collect();
-    images.sort_by(|a, b| a.date.cmp(&b.date));
+    images.sort_by(|a, b| (&a.date, a.version).cmp(&(&b.date, b.version)));
     Ok(images)
 }
 
-/// Side file of an image: `<image>.sha256`, `<image>.sig`, `<image>.seed`.
+/// Split a ready image stem `<date>-v<N>` into date and version; a stem
+/// without a version (and any base image) keeps `None`.
+fn split_version(stem: &str, kind: &str) -> (String, Option<u32>) {
+    if kind == "ready"
+        && let Some((date, version)) = stem.rsplit_once("-v")
+        && let Ok(version) = version.parse()
+    {
+        return (date.to_string(), Some(version));
+    }
+    (stem.to_string(), None)
+}
+
+/// Side file of an image: `<image>.sha256`, `<image>.sig`, `<image>.part`, and the legacy `<image>.seed`.
 pub(crate) fn side(image: &Path, extension: &str) -> PathBuf {
     let mut name = image.as_os_str().to_os_string();
     name.push(".");
@@ -620,7 +617,13 @@ impl QemuBuilder<'_> {
                 &partial.to_string_lossy(),
             ],
         )?;
-        let _ = fs::remove_file(&target);
+        if target.exists() {
+            let _ = fs::remove_file(&partial);
+            return Err(LabError::Env(format!(
+                "ready image {} already exists and a VM may use it: delete it or wait for the next provisioning version",
+                target.display()
+            )));
+        }
         fs::set_permissions(&partial, fs::Permissions::from_mode(0o444))
             .and_then(|()| fs::rename(&partial, &target))
             .map_err(|err| LabError::Env(format!("cannot publish {}: {err}", target.display())))?;
