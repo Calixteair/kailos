@@ -153,9 +153,11 @@ cat "$REPO/packaging/kailos-keyring/kailos-trusted"   # must show the fingerprin
 
 Commit both files in a pull request. Then, on the online machine, in the repository settings:
 
-1. **Tag rule**: Settings, Rules, Rulesets, new tag ruleset. Target tags matching `v*`, enforcement active, restrict creations, updates and deletions so that only maintainers can create a `v*` tag and nobody can move or delete one. Leave the **bypass list empty**.
+1. **Tag rules**: Settings, Rules, Rulesets. Two tag rulesets targeting tags matching `v*`, enforcement active (a single ruleset cannot do both: with creation restricted and an empty bypass list, nobody could create a release tag):
+   - `release tags: immutable`: restrict updates and deletions, **bypass list empty**, so nobody can move or delete a release tag;
+   - `release tags: admins create`: restrict creations, bypass list holding only the **Repository admin** role, so only maintainers can create one.
 2. **Environment**: Settings, Environments, new environment named `release`.
-   - Required reviewers: the maintainer.
+   - Required reviewers: the maintainer. GitHub offers required reviewers (and wait timers) on a private repository only with GitHub Enterprise: while the repository is private, the environment holds only the tag restriction below, and the secret is **not** uploaded until the reviewers rule is set (the repository goes public before the first release).
    - **Uncheck "Allow administrators to bypass configured protection rules"**: otherwise an administrator, or a stolen administrator token, publishes without the approval.
    - Deployment branches and tags: selected branches and tags, add the tag pattern `v*` (and nothing else).
 3. **Protection of `main`** (branch ruleset): pull request required, no force push, no deletion, no bypass. `release.yml` relies on it: the `build` job only checks that the tagged commit is an ancestor of `origin/main`, which proves something only if nobody can push anything to `main` unreviewed.
