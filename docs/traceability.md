@@ -77,35 +77,35 @@ Each criterion of each spec, its verification (from the plan) and the tests that
 
 | Criterion | Verification | Tests |
 |---|---|---|
-| AC-1 | — | — |
-| AC-2 | — | — |
-| AC-3 | — | — |
-| AC-4 | — | — |
-| AC-5 | — | — |
-| AC-6 | — | — |
-| AC-7 | — | — |
-| AC-8 | — | — |
-| AC-9 | — | — |
-| AC-10 | — | — |
-| AC-11 | — | — |
-| AC-12 | — | — |
-| AC-13 | — | — |
-| AC-14 | — | — |
-| AC-15 | — | — |
-| AC-16 | — | — |
-| AC-17 | — | — |
-| AC-18 | — | — |
+| AC-1 | `lab/tests/smoke.bats` — `smoke` exits 0, PNG saved, no VM left | — |
+| AC-2 | `crates/kailos-lab/tests/image.rs::tampered_image_is_deleted` — wrong checksum, wrong signature, unknown key | — |
+| AC-3 | `lab/tests/vm.bats` — checksum of the *ready* image unchanged after writes in a VM | — |
+| AC-4 | `lab/tests/vm.bats` — output, error output and exit code 7 of a guest command | — |
+| AC-5 | `lab/tests/display.bats` — screenshot with the guest network down | — |
+| AC-6 | `lab/tests/display.bats` — keys typed at the console create a file in the guest | — |
+| AC-7 | `lab/tests/snapshot.bats` — file written after the snapshot is gone | — |
+| AC-8 | `crates/kailos-lab/tests/scenario.rs::stops_at_first_failed_step` (also: a failed step with a fallback goes on, a failed fallback step stops); `lab/tests/scenario.bats` | — |
+| AC-9 | `lab/tests/scenario.bats` — failing and timed-out steps leave a log and a screenshot | — |
+| AC-10 | `lab/tests/vm.bats` — no process, no file after `rm`, also after QEMU was killed | — |
+| AC-11 | `crates/kailos-lab/src/qemu.rs::tests` — always `-display none`, never another display | — |
+| AC-12 | `qemu.rs::tests` — loopback only, no shared folder; `tests/lab/run.bats` — no published port, repository mounted read-only | — |
+| AC-13 | `crates/kailos-lab/tests/kvm.rs::missing_kvm_creates_nothing`; `tests/lab/run.bats` — without `/dev/kvm`, no container and no volume are created, the message says how to enable KVM | — |
+| AC-14 | `tests/lab/run.bats` — with a `PATH` holding only `podman`, the wrapper works and calls nothing else | — |
+| AC-15 | `crates/kailos-lab/tests/image.rs::old_image_is_rebuilt_first` (fake clock and builder) | — |
+| AC-16 | `crates/kailos-lab/tests/image.rs::pinned_date_uses_the_archive` | — |
+| AC-17 | `crates/kailos-lab/tests/limits.rs::limit_is_named` — count and disk (images and snapshots counted), concurrent calls | — |
+| AC-18 | `crates/kailos-lab/tests/json.rs`; `lab/tests/vm.bats` — each command prints one JSON object | — |
 
 ## SPEC-0006 — Hyprland session and package tests in the VM bench
 
 | Criterion | Verification | Tests |
 |---|---|---|
-| AC-1 | — | — |
-| AC-2 | — | — |
-| AC-3 | — | — |
-| AC-4 | — | — |
-| AC-5 | — | — |
-| AC-6 | — | — |
+| AC-1 | `lab/tests/hyprland.bats` — scenario exits 0, PNG 1920×1080 saved, `hyprctl` answered | — |
+| AC-2 | `lab/tests/hyprland.bats` — VM without a display device: the scenario still succeeds | — |
+| AC-3 | `lab/tests/hyprland.bats` — the result names the output in both cases | — |
+| AC-4 | `crates/kailos-lab/src/image_check.rs::tests::uniform_image_fails` | — |
+| AC-5 | `lab/tests/packages.bats` — tests run in a VM, same count as in the container | — |
+| AC-6 | `tests/lab/package-lane.bats` — without KVM: container lane and message | — |
 
 ## Internal tests
 

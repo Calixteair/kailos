@@ -1,11 +1,11 @@
 ---
 id: SPEC-0005
 title: Disposable VM test bench (kailos-lab)
-status: clarified
+status: approved
 tier: T2
 author: calixteair
 created: 2026-12-22
-updated: 2026-12-22
+updated: 2026-12-27
 adrs: []
 supersedes: null
 superseded_by: null
@@ -39,7 +39,7 @@ The installer, the core and the modules change a whole system: they must never r
 - **AC-5** — WHEN `kailos-lab shot <vm>` runs, THE lab SHALL write a PNG of the virtual display, even if the guest has no network.
 - **AC-6** — WHEN `kailos-lab key <vm> <keys>` runs, THE guest SHALL receive the keys from its virtual keyboard.
 - **AC-7** — WHEN a snapshot is restored, THE VM SHALL no longer contain any change made after that snapshot.
-- **AC-8** — WHEN `kailos-lab run <scenario>` runs, THE lab SHALL execute the steps of the scenario on a new VM and exit non-zero at the first failed step, naming it.
+- **AC-8** — WHEN `kailos-lab run <scenario>` runs, THE lab SHALL execute the steps of the scenario on a new VM and exit non-zero at the first failed step that has no fallback, naming it.
 - **AC-9** — IF a step fails or times out, THEN THE lab SHALL keep the serial log and a last screenshot and print their paths.
 - **AC-10** — WHEN `kailos-lab rm <vm>` runs, THE lab SHALL leave no process and no file of that VM.
 - **AC-11** — THE lab SHALL never open a window on the host.
