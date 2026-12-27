@@ -8,6 +8,7 @@ pub mod error;
 pub mod exec;
 pub mod guest;
 pub mod image;
+pub mod image_check;
 pub mod kvm;
 pub mod lab;
 pub mod limits;

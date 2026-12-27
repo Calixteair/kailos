@@ -3,10 +3,16 @@
 #
 # These tests install packages and edit /etc: they refuse to run anywhere but
 # in the throwaway container started by tools/pkg/test.sh (marker variable AND
-# the file podman creates in every container).
+# the file podman creates in every container) or in a kailos-lab VM (marker
+# variable AND the file only the lab writes AND a hypervisor reported by systemd).
 
-if [[ "${KAILOS_PKG_TEST:-}" != 1 || ! -e /run/.containerenv ]]; then
-    echo "refusing to run outside the package test container (use: just package-test)" >&2
+in_test_environment() {
+    [[ -e /run/.containerenv ]] && return 0
+    [[ -e /etc/kailos-lab-vm ]] && systemd-detect-virt --vm >/dev/null 2>&1
+}
+
+if [[ "${KAILOS_PKG_TEST:-}" != 1 ]] || ! in_test_environment; then
+    echo "refusing to run outside the package test container or VM (use: just package-test)" >&2
     exit 1
 fi
 

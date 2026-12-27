@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
-# SPEC-0003 AC-7: the package tests run only in a disposable rootless
-# container, never on the host. Runs only in the test container.
+# SPEC-0003 AC-7 and SPEC-0006 AC-5: the package tests run only in a disposable
+# rootless container or a kailos-lab VM, never on the host. Runs in both lanes.
 
 setup() {
     load helper
@@ -12,13 +12,39 @@ setup() {
     cp /packaging/tests/helper.bash "$BATS_TEST_TMPDIR/helper.bash"
     run env -u KAILOS_PKG_TEST bats "$BATS_TEST_TMPDIR/probe.bats"
     assert_failure
-    assert_output --partial "refusing to run outside the package test container"
+    assert_output --partial "refusing to run outside the package test container or VM"
 }
 
 # verifies: SPEC-0003/AC-7
-@test "the guard checks both the marker variable and the container file" {
-    run grep -F 'KAILOS_PKG_TEST:-}" != 1 || ! -e /run/.containerenv' /packaging/tests/helper.bash
+# verifies: SPEC-0006/AC-5
+@test "the guard needs the marker variable and a container file or a lab VM marker with a hypervisor" {
+    run grep -F 'KAILOS_PKG_TEST:-}" != 1 ]] || ! in_test_environment' /packaging/tests/helper.bash
     assert_success
+    run grep -F -e '-e /run/.containerenv' /packaging/tests/helper.bash
+    assert_success
+    run grep -F -e '-e /etc/kailos-lab-vm ]] && systemd-detect-virt --vm' /packaging/tests/helper.bash
+    assert_success
+}
+
+# Run a probe suite against a copy of the guard where sed expression $1 is applied.
+probe_guard() {
+    printf '#!/usr/bin/env bats\nsetup() { load helper; }\n@test "x" { true; }\n' >"$BATS_TEST_TMPDIR/probe.bats"
+    sed -e "$1" /packaging/tests/helper.bash >"$BATS_TEST_TMPDIR/helper.bash"
+    run env KAILOS_PKG_TEST=1 bats "$BATS_TEST_TMPDIR/probe.bats"
+}
+
+# verifies: SPEC-0006/AC-5
+@test "the marker variable alone is not enough: no container file and no lab VM file refuses" {
+    probe_guard 's|/run/.containerenv|/nonexistent/containerenv|; s|/etc/kailos-lab-vm|/nonexistent/lab-vm|'
+    assert_failure
+    assert_output --partial "refusing to run outside the package test container or VM"
+}
+
+# verifies: SPEC-0006/AC-5
+@test "the lab VM file without a hypervisor reported by systemd refuses" {
+    probe_guard 's|/run/.containerenv|/nonexistent/containerenv|; s|/etc/kailos-lab-vm|/etc/hostname|; s|systemd-detect-virt --vm|false|'
+    assert_failure
+    assert_output --partial "refusing to run outside the package test container or VM"
 }
 
 # verifies: SPEC-0003/AC-7
@@ -31,13 +57,23 @@ setup() {
 }
 
 # verifies: SPEC-0003/AC-7
-@test "test.sh runs everything in a throwaway podman container and refuses to run inside one" {
+@test "test.sh runs everything in podman or the lab VM and refuses to run inside one" {
     run grep -c 'podman run --rm' /tools-pkg/test.sh
     assert_output 1
     run grep -E '^[^#]*\b(sudo|pacman|bats)\b' <(sed -n '/^main()/,$p' /tools-pkg/test.sh)
     assert_failure
-    run grep -c '/run/.containerenv' /tools-pkg/test.sh
+    run grep -c 'KAILOS_PKG_CONTAINERENV:-/run/.containerenv' /tools-pkg/test.sh
     assert_output 1
+    run grep -c 'KAILOS_DEV_CONTAINER' /tools-pkg/test.sh
+    assert_success
+}
+
+# verifies: SPEC-0006/AC-5
+@test "test.sh reaches the VM only through the lab wrapper" {
+    run grep -c 'tools/lab/run.sh" run packages' /tools-pkg/test.sh
+    assert_output 1
+    run grep -E '^[^#]*\b(qemu|kailos-lab)\b' /tools-pkg/test.sh
+    assert_failure
 }
 
 # verifies: SPEC-0003/AC-7

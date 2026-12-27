@@ -102,7 +102,7 @@ pub fn ensure_ready_with(
     let request = match &cfg.image.date {
         Some(date) => {
             let existing = paths.ready_image(date);
-            if existing.is_file() {
+            if existing.is_file() && seed_is_current(&existing) {
                 return Ok(existing);
             }
             BuildRequest {
@@ -122,10 +122,27 @@ pub fn ensure_ready_with(
     };
     prune::check_refresh(paths, &cfg.limits)?;
     let built = builder.build(&request)?;
+    write_seed_version(&built)?;
     if let Err(err) = prune::purge(paths, &built) {
         eprintln!("kailos-lab: cannot delete the unused images: {err}");
     }
     Ok(built)
+}
+
+/// Record the provisioning version of a freshly built ready image.
+fn write_seed_version(image: &Path) -> Result<()> {
+    let file = side(image, "seed");
+    fs::write(&file, format!("{}\n", seed::VERSION))
+        .map_err(|err| LabError::Env(format!("cannot write {}: {err}", file.display())))
+}
+
+/// Whether a ready image was built with the current provisioning: its `.seed`
+/// side file must exist and hold [`seed::VERSION`].
+fn seed_is_current(image: &Path) -> bool {
+    fs::read_to_string(side(image, "seed"))
+        .ok()
+        .and_then(|text| text.trim().parse::<u32>().ok())
+        == Some(seed::VERSION)
 }
 
 /// The newest ready image when it is at most `max_age_days` old.
@@ -137,10 +154,13 @@ fn fresh_ready(paths: &Paths, cfg: &LabConfig, clock: &dyn Clock) -> Result<Opti
     Ok((age(&newest, clock)? <= limit).then_some(newest))
 }
 
-/// Newest ready image by modification time.
+/// Newest ready image of the current provisioning, by modification time.
 fn newest_ready(paths: &Paths) -> Result<Option<PathBuf>> {
     let mut best: Option<(SystemTime, PathBuf)> = None;
     for info in list_kind(&paths.ready_dir(), "ready")? {
+        if !seed_is_current(&info.path) {
+            continue;
+        }
         let modified = modified(&info.path)?;
         if best.as_ref().is_none_or(|(time, _)| modified > *time) {
             best = Some((modified, info.path));
@@ -225,7 +245,7 @@ fn list_kind(dir: &Path, kind: &str) -> Result<Vec<ImageInfo>> {
     Ok(images)
 }
 
-/// Side file of a base image: `<image>.sha256`, `<image>.sig`.
+/// Side file of an image: `<image>.sha256`, `<image>.sig`, `<image>.seed`.
 pub(crate) fn side(image: &Path, extension: &str) -> PathBuf {
     let mut name = image.as_os_str().to_os_string();
     name.push(".");

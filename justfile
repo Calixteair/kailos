@@ -96,9 +96,9 @@ image-prune:
 packages:
     {{run}} tools/pkg/build.sh
 
-# Run the package tests in a throwaway Arch container (host: podman only).
-package-test:
-    tools/pkg/test.sh
+# Run the package tests in a lab VM (KVM) or a throwaway Arch container: just package-test [--lane vm|container].
+package-test *args:
+    tools/pkg/test.sh {{args}}
 
 # Run installer/repo-setup.sh in the throwaway test container, never on the host.
 repo-setup:

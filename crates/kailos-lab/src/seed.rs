@@ -13,6 +13,14 @@ use crate::exec::{Runner, SystemRunner};
 pub const SEED_ISO: &str = "seed.iso";
 /// Where the provisioning script lands in the guest.
 const SCRIPT_PATH: &str = "/usr/local/bin/kailos-lab-provision.sh";
+/// Marker file telling the guest it is a lab VM (read by the package test guard).
+pub const VM_MARKER_PATH: &str = "/etc/kailos-lab-vm";
+/// Content of [`VM_MARKER_PATH`].
+pub const VM_MARKER: &str = "kailos-lab";
+/// Version of the ready image provisioning. Bump it whenever the provisioning
+/// changes something tests rely on: ready images built with another version
+/// are rebuilt (and the old ones pruned once no VM uses them).
+pub const VERSION: u32 = 2;
 /// Line the script prints on the serial console when it went through.
 pub const READY_MARKER: &str = "KAILOS-LAB-READY";
 
@@ -143,6 +151,9 @@ fn provision_script(provision: &Provision, ssh_pubkey: &str) -> Result<String> {
          cloud-init-network.service cloud-config.service cloud-final.service || true\n\
          systemctl mask systemd-time-wait-sync.service\n\
          touch /etc/cloud/cloud-init.disabled\n\
+         echo {VM_MARKER} > {VM_MARKER_PATH}\n\
+         chown root:root {VM_MARKER_PATH}\n\
+         chmod 0644 {VM_MARKER_PATH}\n\
          echo {READY_MARKER} > /dev/ttyS0\n"
     ));
     Ok(sh)
@@ -254,6 +265,22 @@ mod tests {
         assert!(text.starts_with("#cloud-config\n"));
         assert!(text.contains(KEY));
         assert!(!text.contains("poweroff"));
+    }
+
+    // verifies: SPEC-0006/AC-5
+    #[test]
+    fn provisioning_writes_the_vm_marker() {
+        let script = provision_script(
+            &Provision {
+                mirror: None,
+                packages: guest_packages(),
+            },
+            KEY,
+        )
+        .unwrap();
+        assert!(script.contains("echo kailos-lab > /etc/kailos-lab-vm\n"));
+        assert!(script.contains("chown root:root /etc/kailos-lab-vm\n"));
+        assert!(script.contains("chmod 0644 /etc/kailos-lab-vm\n"));
     }
 
     // verifies: internal — seed input validation

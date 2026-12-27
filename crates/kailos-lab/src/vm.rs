@@ -28,6 +28,8 @@ pub const OVMF_VARS_TEMPLATE: &str = "/usr/share/edk2/x64/OVMF_VARS.4m.fd";
 /// Disk space reserved for the growth of a new VM, counted against `disk_gb`.
 pub const NEW_VM_RESERVE_BYTES: u64 = 512 << 20;
 
+/// File of the VM directory that marks a VM created without a display device.
+const NO_DISPLAY: &str = "no-display";
 const POLL: Duration = Duration::from_millis(100);
 const START_TIMEOUT: Duration = Duration::from_secs(10);
 const QUIT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -98,6 +100,18 @@ impl<'a> Ctx<'a> {
     /// directory with a disk overlay on `ready` (never written), a copy of the
     /// UEFI variables and `meta.json`. Nothing is left behind on failure.
     pub fn create(&self, spec: &VmSpec, ready: &Path, limits: &Limits) -> Result<VmInfo> {
+        self.create_with_display(spec, ready, limits, true)
+    }
+
+    /// [`Ctx::create`] with the choice of the display device: `false` starts
+    /// the VM with `-vga none`.
+    pub fn create_with_display(
+        &self,
+        spec: &VmSpec,
+        ready: &Path,
+        limits: &Limits,
+        display: bool,
+    ) -> Result<VmInfo> {
         kvm::check_device(&self.kvm_device)?;
         let dir = self.paths.vm_dir(&spec.name)?;
         let _lock = limits::lock(self.paths)?;
@@ -121,7 +135,7 @@ impl<'a> Ctx<'a> {
             ssh_port: meta::free_port()?,
             ready_image: ready.to_path_buf(),
         };
-        self.populate(&dir, &meta).inspect_err(|_| {
+        self.populate(&dir, &meta, display).inspect_err(|_| {
             let _ = std::fs::remove_dir_all(&dir);
         })?;
         Ok(VmInfo {
@@ -131,7 +145,7 @@ impl<'a> Ctx<'a> {
         })
     }
 
-    fn populate(&self, dir: &Path, meta: &Meta) -> Result<()> {
+    fn populate(&self, dir: &Path, meta: &Meta, display: bool) -> Result<()> {
         if !meta.ready_image.is_file() {
             return Err(LabError::Env(format!(
                 "ready image {} is missing: run `kailos-lab image update`",
@@ -151,6 +165,10 @@ impl<'a> Ctx<'a> {
         }
         std::fs::copy(&self.ovmf_vars, self.paths.vars(&meta.name)?)
             .map_err(|e| env_err("cannot copy the UEFI variables", e))?;
+        if !display {
+            std::fs::write(dir.join(NO_DISPLAY), b"")
+                .map_err(|e| env_err("cannot record the missing display", e))?;
+        }
         meta.write(&self.paths.meta(&meta.name)?)
     }
 
@@ -216,7 +234,7 @@ impl<'a> Ctx<'a> {
         }
         let _ = std::fs::remove_file(self.paths.pid_file(name)?);
         let _ = std::fs::remove_file(self.paths.qmp_sock(name)?);
-        let launch = Launch::new(&meta.spec(), self.paths, meta.ssh_port);
+        let launch = self.launch_of(&meta)?;
         let out = self
             .runner
             .run("qemu-system-x86_64", &qemu::launch_args(&launch))?;
@@ -229,6 +247,15 @@ impl<'a> Ctx<'a> {
         self.wait_for(START_TIMEOUT, || self.is_running(name))
             .then_some(())
             .ok_or_else(|| LabError::Env(format!("VM `{name}` did not start: see its serial log")))
+    }
+
+    /// The QEMU launch parameters of an existing VM.
+    fn launch_of(&self, meta: &Meta) -> Result<Launch> {
+        let no_display = self.paths.vm_dir(&meta.name)?.join(NO_DISPLAY).exists();
+        Ok(Launch {
+            display: !no_display,
+            ..Launch::new(&meta.spec(), self.paths, meta.ssh_port)
+        })
     }
 
     /// Stop a VM: QMP `quit`, then SIGTERM, then SIGKILL. A stopped VM is fine.
@@ -410,6 +437,26 @@ mod tests {
             memory_mb: 1024,
             cpus: 2,
         }
+    }
+
+    // verifies: SPEC-0006/AC-2
+    #[test]
+    fn a_vm_created_without_display_starts_with_vga_none() {
+        let b = bed();
+        let (runner, procs) = (FakeRunner::new(), FakeProcs::new());
+        let c = ctx(&b, &runner, &procs);
+        let limits = Limits::default();
+        c.create_with_display(&spec("a"), &b.ready, &limits, false)
+            .unwrap();
+        c.create(&spec("b"), &b.ready, &limits).unwrap();
+        let vga = |name: &str| {
+            let launch = c.launch_of(&c.meta(name).unwrap()).unwrap();
+            let args = qemu::launch_args(&launch);
+            let at = args.iter().position(|a| a == "-vga").unwrap();
+            args[at + 1].clone()
+        };
+        assert_eq!(vga("a"), "none");
+        assert_eq!(vga("b"), "std");
     }
 
     // verifies: SPEC-0005/AC-3
