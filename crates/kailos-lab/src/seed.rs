@@ -20,7 +20,7 @@ pub const VM_MARKER: &str = "kailos-lab";
 /// Version of the ready image provisioning. Bump it whenever the provisioning
 /// changes something tests rely on: ready images built with another version
 /// are rebuilt (and the old ones pruned once no VM uses them).
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 /// Line the script prints on the serial console when it went through.
 pub const READY_MARKER: &str = "KAILOS-LAB-READY";
 

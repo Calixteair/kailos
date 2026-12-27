@@ -17,3 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Spec-driven method tooling: `kailos-spec`, `just spec-check`, pull request gates, agent hook, skills and `docs/process/`.
 - Signed pacman packages `kailos` and `kailos-keyring`, a signed test repository, `installer/repo-setup.sh` and the release workflow; the kailOS release public key (primary `85E5 DDC2 2235 A81A 3DBE  97E7 0B68 2A3E C8A0 207F`).
 - `kailos-lab`, a disposable QEMU/KVM VM test bench driven from the command line (`just lab`): checked Arch images refreshed weekly, snapshots, TOML scenarios, resource limits; no window, nothing runs on the host but podman.
+- `kailos-lab` scenario `hyprland`: a Hyprland session on a virtual display, with a headless fallback (`vkms`) and a screenshot checked as not uniform.
+- Package tests run in a VM when KVM is usable (`just package-test --lane vm|container`), with the container as fallback.
+- Scenario features: `[vm] display` and `run --no-display`, step `else`, `report`, `pull`, `check = "not_uniform"`, directories in `push`; versioned ready images with an 8 GiB root disk.
+
+### Fixed
+- `just lab` and `just package-test` arguments were split again by the shell (`just lab exec vm -- sh -c 'a; b'` ran `b` on the host); `just` now passes them intact.

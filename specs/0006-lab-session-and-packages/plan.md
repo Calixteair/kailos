@@ -22,6 +22,14 @@ The scenario format gains two generic features: a step `else` (steps run when an
 
 A check `not_uniform` on a screenshot step decodes the PNG and fails when all pixels are equal (AC-4). Decoding uses the `png` crate (MIT OR Apache-2.0).
 
+### Amendment 2026-12-27 (found while implementing)
+- **Headless fallback is a vkms-backed session.** Hyprland 0.57 aborts without any DRM device (`CBackend::create() failed`), so `hyprctl output create headless` alone cannot work. The fallback loads the kernel module `vkms` (a software KMS device), restarts the session and reports `output: headless`.
+- **No display device.** With `-vga none`, the QMP screendump returns a 640×384 console image that is not uniform, so `not_uniform` on it proves nothing. The scenario therefore also captures inside the guest with `grim` and brings the file out with a new `pull = { src, label }` step.
+- **Scenario format** gains `[vm] display` and `run … --no-display` (forces `display = false`), besides `else`, `report`, `pull` and `check = "not_uniform"`. `push` copies directories (`scp -r`: the destination must not exist, its parent must).
+- **Resolution.** `preferred` gave 1280×800: the configuration forces 1920x1080.
+- **Ready image.** It carries a provisioning version (`ready/<date>.seed`, `seed::VERSION` = 3); an image of another version is rebuilt. Its root disk is grown to 8 GiB (`ROOT_DISK_SIZE`) before provisioning: Hyprland did not fit in 1.8 GB.
+- **`justfile`** uses `set positional-arguments`, so `just lab exec vm -- sh -c 'a; b'` reaches the guest intact (the `;` part used to run on the host).
+
 ### Packages in a VM (AC-5, AC-6)
 The bats files of SPEC-0003 (`packaging/tests/`) run unchanged. `tools/pkg/test.sh` picks the lane:
 - both lanes first build the packages and the signed test repository with `tools/pkg/build.sh` when `out/repo/` is missing or older than `packaging/`, as the container lane of SPEC-0003 already does;
@@ -39,7 +47,9 @@ The guard that keeps these tests off a developer's machine accepts a second mark
 | `tools/pkg/test.sh`, `packaging/tests/helper.bash`, `packaging/tests/host-guard.bats` | edit | lanes, VM marker |
 | `lab/tests/hyprland.bats`, `lab/tests/packages.bats` | new | need KVM |
 | `tests/lab/package-lane.bats` | new | lane choice, no KVM |
-| `docs/architecture/lab.md`, `CHANGELOG.md` | edit | |
+| `crates/kailos-lab/src/{seed,image}.rs` | edit | provisioning version, 8 GiB disk |
+| `justfile` | edit | `package-test` arguments, `positional-arguments` |
+| `docs/architecture/lab.md`, `lab/README.md`, `CHANGELOG.md` | edit | |
 
 ## Decisions to record
 - None: this applies ADR-0008 and the SPEC-0003 tests.
@@ -59,12 +69,12 @@ The guard that keeps these tests off a developer's machine accepts a second mark
 ## Verification
 | Criterion | Kind | Verification |
 |---|---|---|
-| AC-1 | bats (KVM) | `lab/tests/hyprland.bats` — scenario exits 0, PNG 1920×1080 saved, `hyprctl` answered |
-| AC-2 | bats (KVM) | `lab/tests/hyprland.bats` — VM without a display device: the scenario still succeeds |
-| AC-3 | bats (KVM) | `lab/tests/hyprland.bats` — the result names the output in both cases |
-| AC-4 | unit test | `crates/kailos-lab/src/image_check.rs::tests::uniform_image_fails` |
-| AC-5 | bats (KVM) | `lab/tests/packages.bats` — tests run in a VM, same count as in the container |
-| AC-6 | bats | `tests/lab/package-lane.bats` — without KVM: container lane and message |
+| AC-1 | bats (KVM) | `lab/tests/hyprland.bats` — "hyprland starts on the virtual display, 1920x1080, and the result says so": exit 0, PNG 1920×1080 saved, `hyprctl` answered |
+| AC-2 | bats (KVM) | `lab/tests/hyprland.bats` — "without a display device the scenario still succeeds and takes a screenshot in the guest" (`--no-display`; vkms fallback) |
+| AC-3 | bats (KVM) + integration | `lab/tests/hyprland.bats` (same two tests: `output: virtual-display` and `output: headless`); `crates/kailos-lab/tests/scenario.rs` for `report` |
+| AC-4 | unit test | `crates/kailos-lab/src/image_check.rs::tests::uniform_image_fails`, `an_image_with_two_colours_passes`, `grey_alpha_and_16_bit_images_are_normalised`, `palette_images_compare_the_colours_not_the_indexes`; `scenario.rs::pull_copies_a_guest_file_and_a_uniform_check_triggers_the_fallback` |
+| AC-5 | bats (KVM) + bats | `lab/tests/packages.bats` — "the package tests run in a VM and count as many tests as the container lane"; `tests/lab/package-lane.bats` — VM lane, exit code, `--lane`, build trigger, `--repo-setup` |
+| AC-6 | bats | `tests/lab/package-lane.bats` — "without usable KVM the container lane runs after the exact message", "a KVM device without read and write access counts as unusable" |
 
 ## Choices to confirm at gate 2
 Recommended options are written into the design above; merging this plan confirms them.

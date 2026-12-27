@@ -2,6 +2,8 @@
 # tools/dev/run.sh (rootless podman), so the host needs only git, just and podman.
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
+# Recipe arguments reach scripts as "$@", never re-split by the shell.
+set positional-arguments := true
 
 run := "tools/dev/run.sh"
 
@@ -98,7 +100,7 @@ packages:
 
 # Run the package tests in a lab VM (KVM) or a throwaway Arch container: just package-test [--lane vm|container].
 package-test *args:
-    tools/pkg/test.sh {{args}}
+    tools/pkg/test.sh "$@"
 
 # Run installer/repo-setup.sh in the throwaway test container, never on the host.
 repo-setup:
@@ -106,7 +108,7 @@ repo-setup:
 
 # Run kailos-lab, the disposable VM test bench (needs podman and /dev/kvm): just lab <args>.
 lab *args:
-    tools/lab/run.sh {{args}}
+    tools/lab/run.sh "$@"
 
 # Build the kailos-lab image (and kailos-dev if missing).
 lab-image:

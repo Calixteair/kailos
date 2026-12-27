@@ -12,11 +12,11 @@ in parallel. Every batch names the command that proves it is done. -->
 
 | Batch | Wave | Files owned | Criteria | Verification | Status |
 |---|---|---|---|---|---|
-| B1 | 1 | `crates/kailos-lab/src/{scenario,image_check,guest,qemu,vm,lab,cli,lib}.rs`, `crates/kailos-lab/src/vm/**`, `crates/kailos-lab/tests/{scenario,json}.rs`, `crates/kailos-lab/Cargo.toml`, `Cargo.lock`, `deny.toml` (only if `png` needs it) | AC-3 (`report`), AC-4, SPEC-0005 AC-8 (fallback cases) | `tools/dev/run.sh cargo clippy -p kailos-lab --all-targets -- -D warnings && tools/dev/run.sh cargo test -p kailos-lab && tools/dev/run.sh cargo deny check` | todo |
-| B2 | 1 | `crates/kailos-lab/src/{seed,image,paths,prune}.rs`, `crates/kailos-lab/tests/image.rs` | AC-5 (VM marker) | `tools/dev/run.sh cargo test -p kailos-lab --test image && tools/dev/run.sh cargo test -p kailos-lab -- seed image paths prune` | todo |
-| B3 | 1 | `tools/pkg/test.sh`, `packaging/tests/helper.bash`, `packaging/tests/host-guard.bats`, `tests/lab/package-lane.bats`, `justfile` | AC-6, AC-5 (lane choice) | `tools/dev/run.sh bats tests/lab/ && just package-test --lane container` | todo |
-| B4 | 2 | `lab/scenarios/{hyprland,packages}.toml`, `lab/fixtures/hyprland.lua`, `lab/tests/{hyprland,packages}.bats`, `lab/tests/helper.bash` | AC-1, AC-2, AC-3, AC-5 | `just lab-test` (KVM), `just package-test` (KVM) | todo |
-| B5 | 3 | `docs/architecture/lab.md`, `lab/README.md`, `CHANGELOG.md`, `docs/traceability.md`, `specs/0005-kailos-lab/plan.md`, `specs/0006-lab-session-and-packages/*` | all (verification run) | `just ci-local && just lab-test && just package-test` (KVM) | todo |
+| B1 | 1 | `crates/kailos-lab/src/{scenario,image_check,guest,qemu,vm,lab,cli,lib}.rs`, `crates/kailos-lab/src/vm/**`, `crates/kailos-lab/tests/{scenario,json}.rs`, `crates/kailos-lab/Cargo.toml`, `Cargo.lock`, `deny.toml` (only if `png` needs it) | AC-3 (`report`), AC-4, SPEC-0005 AC-8 (fallback cases) | `tools/dev/run.sh cargo clippy -p kailos-lab --all-targets -- -D warnings && tools/dev/run.sh cargo test -p kailos-lab && tools/dev/run.sh cargo deny check` | done |
+| B2 | 1 | `crates/kailos-lab/src/{seed,image,paths,prune}.rs`, `crates/kailos-lab/tests/image.rs` | AC-5 (VM marker) | `tools/dev/run.sh cargo test -p kailos-lab --test image && tools/dev/run.sh cargo test -p kailos-lab -- seed image paths prune` | done |
+| B3 | 1 | `tools/pkg/test.sh`, `packaging/tests/helper.bash`, `packaging/tests/host-guard.bats`, `tests/lab/package-lane.bats`, `justfile` | AC-6, AC-5 (lane choice) | `tools/dev/run.sh bats tests/lab/ && just package-test --lane container` | done |
+| B4 | 2 | `lab/scenarios/{hyprland,packages}.toml`, `lab/fixtures/hyprland.lua`, `lab/tests/{hyprland,packages}.bats`, `lab/tests/helper.bash` | AC-1, AC-2, AC-3, AC-5 | `just lab-test` (KVM), `just package-test` (KVM) | done |
+| B5 | 3 | `docs/architecture/lab.md`, `lab/README.md`, `CHANGELOG.md`, `docs/traceability.md`, `specs/0005-kailos-lab/plan.md`, `specs/0006-lab-session-and-packages/*` | all (verification run) | `just ci-local && just lab-test && just package-test` (KVM) | done |
 
 Status: `todo` → `doing` → `done` (verified) or `blocked` (say why below).
 
@@ -60,7 +60,7 @@ report = { key = "tests", stdout = "last_line" }         # trimmed last non-empt
 
 **Result**: `run` and `smoke` add `data.report` (object of string values, `{}` when empty) and `data.steps[].recovered` (bool). Human text ends with one `key: value` line per reported key, sorted by key.
 
-**VM marker** (`seed.rs`, `image.rs`): the ready image provisioning writes `/etc/kailos-lab-vm` (content `kailos-lab`, mode 0644, root-owned). `seed::VERSION: u32` starts at 2; the ready image `ready/<date>.qcow2` gets a side file `ready/<date>.seed` holding it. A ready image whose side file is missing or holds another version is treated as absent (rebuilt, the old one pruned by the rules of SPEC-0005).
+**VM marker** (`seed.rs`, `image.rs`): the ready image provisioning writes `/etc/kailos-lab-vm` (content `kailos-lab`, mode 0644, root-owned). `seed::VERSION: u32` (3 at the end of this spec, 2 in the first draft of this contract); the ready image `ready/<date>.qcow2` gets a side file `ready/<date>.seed` holding it. A ready image whose side file is missing or holds another version is treated as absent (rebuilt, the old one pruned by the rules of SPEC-0005).
 
 **Package guard** (`packaging/tests/helper.bash`): runs when `KAILOS_PKG_TEST=1` AND (`/run/.containerenv` exists OR (`/etc/kailos-lab-vm` exists AND `systemd-detect-virt --vm` succeeds)). The refusal message stays `refusing to run outside the package test container or VM (use: just package-test)`.
 
@@ -78,5 +78,5 @@ report = { key = "tests", stdout = "last_line" }         # trimmed last non-empt
 - [ ] `just ci-local` passes
 - [ ] `just spec-check` passes, traceability matrix regenerated
 - [ ] Fresh-context review done (`/review`), findings fixed
-- [ ] Docs, changelog and affected `docs/architecture/` diagrams updated
+- [x] Docs, changelog and affected `docs/architecture/` diagrams updated
 - [ ] Spec status set to `implemented` after merge

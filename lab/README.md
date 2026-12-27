@@ -33,8 +33,20 @@ A scenario is a TOML file of ordered steps in `lab/scenarios/`; see `smoke.toml`
 ```sh
 just lab run smoke              # by name, or give a file path
 just lab run smoke --keep       # keep the VM afterwards
+just lab run hyprland           # Hyprland session on the virtual display, screenshot saved
+just lab run hyprland --no-display   # no display device: vkms fallback, screenshot taken in the guest
 ```
-The first failed step stops the run; its serial log and a last screenshot are kept in `out/lab/<vm>/`.
+The first failed step without a fallback stops the run; its serial log and a last screenshot are kept in `out/lab/<vm>/`.
+
+Scenario keys beyond the basic steps: `[vm] display`, step `else` (fallback), `report`, `pull`, `check = "not_uniform"`; see the architecture page. The result lists `key: value` lines such as `output: virtual-display`. The ready image is versioned: after an update of the provisioning, the next `new` rebuilds it (its root disk is 8 GiB).
+
+## Package tests
+```sh
+just package-test                  # VM lane if KVM is usable, else container
+just package-test --lane vm        # force a lane: vm or container
+```
+
+Arguments are passed intact, so `just lab exec a -- sh -c 'a; b'` runs both commands in the guest.
 
 ## Tests and reset
 - `just lab-test` runs the KVM suites of `lab/tests/` (needs `/dev/kvm`).

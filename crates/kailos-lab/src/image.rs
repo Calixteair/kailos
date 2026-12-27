@@ -30,6 +30,8 @@ const OVMF_VARS: &str = "/usr/share/edk2/x64/OVMF_VARS.4m.fd";
 const OVMF_CODE: &str = "/usr/share/edk2/x64/OVMF_CODE.4m.fd";
 /// Longest a ready image build may run, in seconds.
 const BUILD_TIMEOUT_SECS: u32 = 1800;
+/// Virtual size of the ready image disk; the base image has 2 GiB.
+const ROOT_DISK_SIZE: &str = "8G";
 const SECS_PER_DAY: u64 = 86_400;
 
 /// One image of the data volume.
@@ -581,6 +583,13 @@ impl QemuBuilder<'_> {
             &[
                 "create", "-q", "-f", "qcow2", "-F", "qcow2", "-b", &base_s, &disk_s,
             ],
+        )?;
+        // The base image is 2 GiB: cloud-init grows the root partition into
+        // the extra space on this first boot, so a VM can install a desktop.
+        run_ok(
+            self.runner,
+            "qemu-img",
+            &["resize", "-q", &disk_s, ROOT_DISK_SIZE],
         )?;
         let vars = work.join("vars.fd");
         fs::copy(OVMF_VARS, &vars)
