@@ -107,6 +107,101 @@ Each criterion of each spec, its verification (from the plan) and the tests that
 | AC-5 | `lab/tests/packages.bats` — "the package tests run in a VM and count as many tests as the container lane"; `tests/lab/package-lane.bats` — VM lane, exit code, `--lane`, build trigger, `--repo-setup` | `crates/kailos-lab/src/prune.rs::purge_removes_the_seed_file_with_its_image`<br>`crates/kailos-lab/src/seed.rs::provisioning_writes_the_vm_marker`<br>`crates/kailos-lab/tests/image.rs::a_ready_image_of_another_provisioning_version_is_rebuilt`<br>`crates/kailos-lab/tests/image.rs::a_ready_image_used_by_a_vm_is_never_rebuilt_in_place`<br>`crates/kailos-lab/tests/image.rs::a_current_ready_image_is_reused_and_a_pinned_one_too`<br>`lab/tests/packages.bats::the package tests run in a VM and count as many tests as the container lane`<br>`packaging/tests/host-guard.bats::the guard needs the marker variable and a container file or a lab VM marker with a hypervisor`<br>`packaging/tests/host-guard.bats::the marker variable alone is not enough: no container file and no lab VM file refuses`<br>`packaging/tests/host-guard.bats::the lab VM file without a hypervisor reported by systemd refuses`<br>`packaging/tests/host-guard.bats::a lab VM file with other content refuses even with a hypervisor`<br>`packaging/tests/host-guard.bats::the lab VM file with the lab content and a hypervisor is accepted`<br>`packaging/tests/host-guard.bats::test.sh reaches the VM only through the lab wrapper`<br>`tests/lab/package-lane.bats::with KVM the VM lane runs the packages scenario and prints the test count`<br>`tests/lab/package-lane.bats::the exit code of the wrapper is propagated and no success line is printed`<br>`tests/lab/package-lane.bats::--lane container forces the container even with KVM`<br>`tests/lab/package-lane.bats::--lane vm forces the VM lane even without KVM`<br>`tests/lab/package-lane.bats::a missing out/repo triggers the package build, in both lanes`<br>`tests/lab/package-lane.bats::an out/repo older than packaging triggers the build, a current one does not`<br>`tests/lab/package-lane.bats::an out/repo built from another commit than HEAD triggers the build`<br>`tests/lab/package-lane.bats::an out/repo without the source marker triggers the build`<br>`tests/lab/package-lane.bats::uncommitted changes under the packaged directories are reported, others are not`<br>`tests/lab/package-lane.bats::a VM run that succeeds without a test count fails with a message`<br>`tests/lab/package-lane.bats::--lane vm with --repo-setup is a usage error and starts nothing`<br>`tests/lab/package-lane.bats::--repo-setup alone uses the container lane`<br>`tests/lab/run.bats::a container created for another checkout is removed and recreated, volumes kept` |
 | AC-6 | `tests/lab/package-lane.bats` — "without usable KVM the container lane runs after the exact message", "a KVM device without read and write access counts as unusable" | `tests/lab/package-lane.bats::without usable KVM the container lane runs after the exact message`<br>`tests/lab/package-lane.bats::a KVM path that is not a readable and writable character device counts as unusable` |
 
+## SPEC-0007 — Translated messages for the CLI and the scripts
+
+| Criterion | Verification | Tests |
+|---|---|---|
+| AC-1 | — | — |
+| AC-2 | — | — |
+| AC-3 | — | — |
+| AC-4 | — | — |
+| AC-5 | — | — |
+| AC-6 | — | — |
+| AC-7 | — | — |
+| AC-8 | — | — |
+
+## SPEC-0008 — Install from the Arch ISO in the VM bench
+
+| Criterion | Verification | Tests |
+|---|---|---|
+| AC-1 | — | — |
+| AC-2 | — | — |
+| AC-3 | — | — |
+| AC-4 | — | — |
+| AC-5 | — | — |
+| AC-6 | — | — |
+| AC-7 | — | — |
+| AC-8 | — | — |
+| AC-9 | — | — |
+| AC-10 | — | — |
+| AC-11 | — | — |
+
+## SPEC-0009 — Live launcher and archinstall configuration
+
+| Criterion | Verification | Tests |
+|---|---|---|
+| AC-1 | — | — |
+| AC-2 | — | — |
+| AC-3 | — | — |
+| AC-4 | — | — |
+| AC-5 | — | — |
+| AC-6 | — | — |
+| AC-7 | — | — |
+| AC-8 | — | — |
+| AC-9 | — | — |
+| AC-10 | — | — |
+| AC-11 | — | — |
+| AC-12 | — | — |
+| AC-13 | — | — |
+| AC-14 | — | — |
+
+## SPEC-0010 — kailOS installer
+
+| Criterion | Verification | Tests |
+|---|---|---|
+| AC-1 | — | — |
+| AC-2 | — | — |
+| AC-3 | — | — |
+| AC-4 | — | — |
+| AC-5 | — | — |
+| AC-6 | — | — |
+| AC-7 | — | — |
+| AC-8 | — | — |
+| AC-9 | — | — |
+| AC-10 | — | — |
+| AC-11 | — | — |
+| AC-12 | — | — |
+| AC-13 | — | — |
+| AC-14 | — | — |
+| AC-15 | — | — |
+
+## SPEC-0011 — Configuration linker
+
+| Criterion | Verification | Tests |
+|---|---|---|
+| AC-1 | — | — |
+| AC-2 | — | — |
+| AC-3 | — | — |
+| AC-4 | — | — |
+| AC-5 | — | — |
+| AC-6 | — | — |
+| AC-7 | — | — |
+| AC-8 | — | — |
+| AC-9 | — | — |
+| AC-10 | — | — |
+| AC-11 | — | — |
+
+## SPEC-0012 — Base desktop installed by the installer
+
+| Criterion | Verification | Tests |
+|---|---|---|
+| AC-1 | — | — |
+| AC-2 | — | — |
+| AC-3 | — | — |
+| AC-4 | — | — |
+| AC-5 | — | — |
+| AC-6 | — | — |
+
 ## Internal tests
 
 Tests that verify no criterion, counted per crate (Rust) or per `tests/<dir>` (bats).
