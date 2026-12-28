@@ -36,5 +36,7 @@ package() {
     cd "$pkgname-$pkgver"
     install -Dm755 target/release/kailos "$pkgdir/usr/bin/kailos"
     install -dm755 "$pkgdir/etc/kailos"
+    install -Dm644 -t "$pkgdir/usr/share/kailos/locale/en" locale/en/*.ftl
+    install -Dm644 -t "$pkgdir/usr/share/kailos/locale/fr" locale/fr/*.ftl
     install -Dm644 -t "$pkgdir/usr/share/kailos/licenses" LICENSE-MIT LICENSE-APACHE
 }

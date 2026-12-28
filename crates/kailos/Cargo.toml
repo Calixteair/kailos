@@ -10,3 +10,9 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+fluent-bundle = "0.16"
+fluent-syntax = "0.12"
+rustix = { version = "1", features = ["process"] }
+unic-langid = "0.9"

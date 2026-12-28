@@ -6,7 +6,7 @@ tier: T2
 author: calixteair
 created: 2026-12-28
 updated: 2026-12-28
-adrs: [ADR-0035, ADR-0043, ADR-0083]
+adrs: [ADR-0035, ADR-0043, ADR-0083, ADR-0089]
 supersedes: null
 superseded_by: null
 ---
