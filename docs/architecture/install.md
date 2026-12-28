@@ -2,22 +2,23 @@
 
 ```mermaid
 flowchart TB
-  A["Arch USB stick (early phases) or kailOS ISO (planned)"] --> B["archinstall --config kailos.json: LUKS, btrfs, snapper, Limine"]
-  B --> C["custom_commands: launches the kailOS installer"]
-  C --> I1
+  A["Arch USB stick (early phases) or kailOS ISO (planned)"] --> K["Trust the kailOS key (GitHub, full fingerprint), install the live launcher"]
+  K --> L["Live launcher: language, disk, erase confirmation, encryption and passphrase"]
+  L --> B["archinstall menu, pre-filled: LUKS, btrfs, snapper, Limine; account and passwords"]
+  B --> C["custom_commands: kailOS repository and key, installer started at login until finished"]
+  C --> R["Reboot, login on the console"]
+  R --> I1
   subgraph INST["gum installer (one question per screen, nothing runs before the summary)"]
-    I1["1. Language, keyboard"] --> I2["2. [ISO] disk, BitLocker warning"]
+    I1["1. Language"] --> I2["2. [ISO] disk, BitLocker warning"]
     I2 --> I3["3. [ISO] account"]
     I3 --> I4["4. AI assistant: Claude Code / OpenCode / none"]
     I4 --> I5["5. Server? Phone?"]
     I5 --> I6["6. Modules"]
     I6 --> I7["7. Theme with preview"]
-    I7 --> I8["8. Summary"]
+    I7 --> I8["8. Summary, including the GPU drivers detected"]
   end
-  I8 --> D["Hardware detection: CPU (v3/v4/znver4 + microcode), GPU, laptop, RAM for zram"]
-  D --> E["Install in named steps with a log, resumable after failure"]
-  E --> F["Initial snapshot"]
-  F --> G["First boot: guided welcome (shortcuts, theme, modules, assistant), replayable"]
+  I8 --> E["Snapshot, install in named steps with a log, resumable after failure, final snapshot"]
+  E --> G["First boot: guided welcome (shortcuts, theme, modules, assistant), replayable"]
 ```
 
 ## Installer principles
@@ -26,12 +27,13 @@ flowchart TB
 - Progress in named steps with a log, resumable after a failure; the same installer runs inside the ISO.
 - ISO disk step: erase everything or install alongside Windows, BitLocker warning, type a confirmation word to erase.
 - End of install: three shortcuts to remember, `kailos help`, `Super+?`.
-- archinstall's `custom_commands` is the hook that launches `kailos install`.
+- archinstall's `custom_commands` only prepare the installed system; the kailOS installer starts at each login on a local console until it has finished and checks its preconditions first (ADR-0086).
+- The kailOS key is trusted once from GitHub, locked by its full fingerprint (ADR-0085).
 - `--answers` drives the same installer without interaction, for `kailos-lab` and CI.
 - A "restore a config" option imports a `kailos export` archive.
 
 ## Hardware detection
-CPU selects the pacman repository level (v3 / v4 / znver4) and microcode; AMD / Intel / Nvidia GPU selects drivers and VA-API; laptop or desktop; NVMe; RAM sets the zram size.
+archinstall installs the CPU microcode and zram; the kailOS installer detects the GPU (AMD / Intel / Nvidia) and adds drivers and VA-API, shown in the summary. Repository levels (v3 / v4 / znver4) and laptop tuning belong to the `performance` module.
 
 ## Profiles (two independent questions)
 | Profile | What it enables |
