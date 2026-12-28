@@ -31,4 +31,4 @@ Status: `todo` → `doing` → `done` (verified) or `blocked` (say why below).
 - [x] `just spec-check` passes, traceability matrix regenerated
 - [x] Fresh-context review done (`/review`), findings fixed
 - [x] Docs, changelog and affected `docs/architecture/` diagrams updated
-- [ ] Spec status set to `implemented` after merge
+- [x] Spec status set to `implemented` after merge
