@@ -1,0 +1,4 @@
+# Bash functions allowed to pass a non-literal message id to `kailos msg`,
+# one `path:function` per line (path relative to the repository root).
+# Their ids must come from data files (installer/**/*.q, *.tbl), which the
+# i18n_usage test scans too. Lines starting with # are comments.

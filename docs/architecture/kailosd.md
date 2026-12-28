@@ -10,9 +10,9 @@ flowchart TB
     C2["kailos-ipc (line-delimited JSON protocol)"]
     C3["kailos-hypr (Hyprland socket)"]
     C4["kailos-theme (minijinja)"]
-    C5["kailos-i18n (Fluent)"]
+    C5["kailos i18n module (Fluent)"]
   end
-  WS --> B1["kailos: light CLI, hooks, watch, i18n"]
+  WS --> B1["kailos: light CLI, hooks, watch, msg"]
   WS --> B2["kailosd: desktop daemon"]
   WS --> B3["kailos-module binaries: one per module, installed with it"]
   WS --> B4["kailos-lab: test bench (development only)"]
@@ -46,5 +46,5 @@ flowchart LR
 - Timers only when unavoidable; voice on demand.
 - Interface: `kailos <domain> <action>` sends a request to the daemon's Unix socket (line-delimited JSON).
 - Outside the daemon: hypridle, swaync, swayosd, cliphist, fuzzel and applications.
-- The Bash installer calls `kailos i18n <key>`: a single source of translations (Fluent) for Rust and Bash.
+- The Bash installer calls `kailos msg <id>`: a single source of translations (Fluent files in `/usr/share/kailos/locale/<lang>/`) for Rust and Bash. The language comes from `KAILOS_LANG`, `/etc/kailos/lang`, then the locale variables (ADR-0089).
 - Target: near-zero idle wake-ups and a small resident daemon; any figure is published only with a before/after measurement.

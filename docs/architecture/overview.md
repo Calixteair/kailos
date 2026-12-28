@@ -17,7 +17,7 @@ kailOS is a modular Hyprland environment installed on top of Arch Linux (or Cach
 |---|---|
 | Base | Arch (and CachyOS), btrfs + snapper, Limine, LUKS recommended |
 | Desktop | Hyprland; Waybar first, then Quickshell (planned); fuzzel, swaync, ghostty |
-| Shipped code | Rust (Cargo workspace, tokio `current_thread`); Fluent for i18n |
+| Shipped code | Rust (Cargo workspace, tokio `current_thread`); Fluent for i18n (`kailos msg`, files in `/usr/share/kailos/locale`) |
 | Installer and modules | Bash + gum |
 | Distribution | system packages in a GPG-signed pacman repository (`[kailos]`, `[kailos-testing]`) hosted on GitHub Releases |
 | Quality | GitHub Actions (KVM VM) plus a self-hosted stage run by the maintainer |

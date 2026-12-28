@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Package tests run in a VM when KVM is usable (`just package-test --lane vm|container`), with the container as fallback.
 - Scenario features: `[vm] display` and `run --no-display`, step `else`, `report`, `pull`, `check = "not_uniform"`, directories in `push`; versioned ready images with an 8 GiB root disk.
 - ADR-0009 to ADR-0083: the scoping decisions migrated to public ADRs (`scoping-migration: true`); `tools/triage-check.sh`, `just triage-check` and `just forbidden-scan`; an ADR may supersede several ADRs (`supersedes: [ADR-a, ADR-b]`).
+- `kailos msg <id>` and translated messages (English and French, Fluent files installed under `/usr/share/kailos/locale`); language from `KAILOS_LANG`, `/etc/kailos/lang` or the locale variables (ADR-0089).
 - `SECURITY.md`, `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md` for the public repository.
 
 ### Changed
