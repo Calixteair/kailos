@@ -1,7 +1,7 @@
 ---
 id: SPEC-0007
 title: Translated messages for the CLI and the scripts
-status: approved
+status: planned
 tier: T2
 author: calixteair
 created: 2026-12-28

@@ -5,8 +5,8 @@ status: implemented
 tier: T2
 author: calixteair
 created: 2026-12-17
-updated: 2026-12-27
-adrs: [ADR-0004]
+updated: 2026-12-28
+adrs: [ADR-0004, ADR-0087]
 supersedes: null
 superseded_by: null
 ---
@@ -38,7 +38,7 @@ kailOS ships as signed pacman packages from P1 (`/usr/bin`, `/usr/share/kailos`,
 - **AC-1** — WHEN `just packages` runs, THE build SHALL produce `kailos` and `kailos-keyring` with `makepkg` run as a non-root user in a disposable rootless container, with no `sudo` on the host, and add them to the local test repository.
 - **AC-2** — THE local test repository database and every package in it SHALL be signed with the test key, never with the release key.
 - **AC-3** — WHEN `just repo-setup` runs in the test container, `pacman.conf` SHALL gain exactly one `Include` line, and the included file SHALL declare the repository with `SigLevel = Required`.
-- **AC-4** — WHEN the packages are installed in the test container, THE files SHALL land only under `/usr/bin`, `/usr/share/kailos`, `/etc/kailos` and `/usr/share/pacman/keyrings`.
+- **AC-4** — WHEN the packages are installed in the test container, THE files SHALL land only under `/usr/bin`, `/usr/share/kailos`, `/etc/kailos` and `/usr/share/pacman/keyrings`, or, for files named `kailos*`, in a directory read by a system mechanism (`/usr/lib/systemd/`, `/etc/systemd/system/*.d/`, `/etc/profile.d/`, `/usr/share/wayland-sessions/`) (amended 2026-12-28, ADR-0087).
 - **AC-5** — IF a package or the repository database is unsigned or wrongly signed, THEN pacman SHALL refuse it in the container test.
 - **AC-6** — THE release workflow (stage 4, triggered by a maintainer tag) SHALL be the only workflow that can read the release signing key.
 - **AC-7** — WHILE `kailos-lab` does not exist, THE package tests SHALL run only in a disposable rootless container, never on the host.

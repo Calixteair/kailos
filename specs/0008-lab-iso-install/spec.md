@@ -1,7 +1,7 @@
 ---
 id: SPEC-0008
 title: Install from the Arch ISO in the VM bench
-status: approved
+status: planned
 tier: T2
 author: calixteair
 created: 2026-12-28

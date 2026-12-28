@@ -111,96 +111,97 @@ Each criterion of each spec, its verification (from the plan) and the tests that
 
 | Criterion | Verification | Tests |
 |---|---|---|
-| AC-1 | — | — |
-| AC-2 | — | — |
-| AC-3 | — | — |
-| AC-4 | — | — |
-| AC-5 | — | — |
-| AC-6 | — | — |
-| AC-7 | — | — |
-| AC-8 | — | — |
+| AC-1 | `packaging/tests/kailos-msg.bats` — "locale files are installed under /usr/share/kailos/locale for en and fr"; `crates/kailos/tests/i18n_usage.rs::launcher_messages_equal_the_ftl_files` | — |
+| AC-2 | `crates/kailos/src/i18n/lang.rs::tests::{kailos_lang_wins, etc_file_before_locale, lc_all_before_lang, fr_prefix_only, empty_ignored, lang_flag_never_a_path}`; `src/i18n/catalog.rs::tests::{xdg_dir_used_when_not_root, xdg_dir_ignored_when_root}` (injected identity); `packaging/tests/kailos-msg.bats` — "the XDG locale override is ignored as root" (container root); `msg.rs::xdg_override_matches_uid` adapts to the uid | — |
+| AC-3 | `crates/kailos/tests/msg.rs::{named_arguments_are_substituted_without_bidi_marks, control_characters_in_values_are_refused}` (bytes checked against U+2066 to U+2069, U+200E/F, U+061C) | — |
+| AC-4 | `crates/kailos/tests/msg.rs::missing_french_message_falls_back_to_english_exit_0` (fixture locale dir) | — |
+| AC-5 | `crates/kailos/tests/msg.rs::id_missing_everywhere_prints_the_id_and_exits_4` | — |
+| AC-6 | `crates/kailos/tests/i18n_catalog.rs::{same_ids_in_both_languages, same_variables_per_id}` (assertion text names ids; a negative fixture test proves it fails) | — |
+| AC-7 | `crates/kailos/tests/i18n_usage.rs::{every_literal_id_is_defined, no_dynamic_ids_outside_listed_wrappers, data_file_ids_are_defined}` plus the same against a negative fixture tree | — |
+| AC-8 | `crates/kailos/tests/json_invariance.rs::json_stdout_is_identical_in_en_and_fr` (`KAILOS_LANG=en` vs `fr`), checked on `kailos link --json` once SPEC-0011 lands (the next merge); until then the stand-in `msg_has_no_json_mode` asserts `kailos msg x --json` exits 2 | — |
 
 ## SPEC-0008 — Install from the Arch ISO in the VM bench
 
 | Criterion | Verification | Tests |
 |---|---|---|
-| AC-1 | — | — |
-| AC-2 | — | — |
-| AC-3 | — | — |
-| AC-4 | — | — |
-| AC-5 | — | — |
-| AC-6 | — | — |
-| AC-7 | — | — |
-| AC-8 | — | — |
-| AC-9 | — | — |
-| AC-10 | — | — |
-| AC-11 | — | — |
+| AC-1 | `lab/tests-iso/iso.bats` — blank disk, UEFI shown in the serial log; `crates/kailos-lab/tests/iso.rs::latest_and_pinned_release_are_resolved`, `version_with_dotdot_is_refused` (version check before URLs and prune); repo server: `repo_server.rs::tests::dotdot_refused`, `symlink_outside_root_refused`, `non_get_refused` (AC-12 of SPEC-0005 kept) | — |
+| AC-2 | `crates/kailos-lab/tests/iso.rs::bad_checksum_or_signature_deletes_the_iso_before_any_vm` (checksum, signature, wrong key) | — |
+| AC-3 | `lab/tests-iso/iso.bats` — `exec` on the live system returns output and exit code 7 | — |
+| AC-4 | `lab/tests-iso/iso.bats` — after `reboot = "disk"` no cdrom in `info block`; `qemu.rs::tests::iso_is_detached_after_reboot` | — |
+| AC-5 | `lab/tests-iso/install.bats` — `unlock` reaches SSH on an encrypted install; unit `scenario.rs::tests::unlock_retypes_while_the_screen_is_frozen` (fake bed) | — |
+| AC-6 | `lab/tests-iso/install.bats` — `exec` as `lab` with `sudo -n true`; `pacman -Qkk kailos kailos-keyring kailos-installer` (`kailos-live` exists only on the live system) reports no altered file | — |
+| AC-7 | `lab/tests-iso/install.bats` — `kailos-lab --json run install` twice; the `name`/`ok` lists are equal and the report has `output` | — |
+| AC-8 | `lab/tests-iso/install.bats` — JSON steps, PNG not uniform in `out/lab/`, `ls` shows no VM | — |
+| AC-9 | `qemu.rs::tests::file_outside_data_root_or_ovmf_is_refused` (block device, symlink to one); `lab/tests-iso/iso.bats` — every `file=` of the live QEMU process is under the data root, the ISO is `readonly=on` | — |
+| AC-10 | `crates/kailos-lab/tests/iso.rs::offline_reuses_the_cached_iso_after_verifying_it_again` (and refuses a tampered cache) | — |
+| AC-11 | `tests/lab/overlay.bats` (source scan of `crates/kailos`, `packaging/`, `installer/`; planted overlay file, planted credential and `--release` markers in a fake package must fail); `tools/pkg/build.sh` runs the package scan | — |
 
 ## SPEC-0009 — Live launcher and archinstall configuration
 
 | Criterion | Verification | Tests |
 |---|---|---|
-| AC-1 | — | — |
-| AC-2 | — | — |
-| AC-3 | — | — |
-| AC-4 | — | — |
-| AC-5 | — | — |
-| AC-6 | — | — |
-| AC-7 | — | — |
-| AC-8 | — | — |
-| AC-9 | — | — |
-| AC-10 | — | — |
-| AC-11 | — | — |
-| AC-12 | — | — |
-| AC-13 | — | — |
-| AC-14 | — | — |
+| AC-1 | `packaging/tests/live-trust.bats` — `trust-block.sh` with a swapped key, a key with two `pub` lines and a bad `FPR` or `SERVER` exits non-zero, `pacman.conf` and keyring unchanged; right key adds `[kailos]`; `tests/ci/install-docs.bats` — `docs/install.md` holds the block verbatim | — |
+| AC-2 | `tests/ci/key-fingerprint.bats` — four sources equal, a planted mismatch fails, test mode stamps only `kailos-live`, `--release` refuses a launcher literal different from `kailos-trusted` | — |
+| AC-3 | `packaging/tests/live-package.bats` — `pacman -Sp --print-format %n kailos-live` lists only itself; `.PKGINFO` has no `depend`, `arch = any`; files only under `/usr/bin` and `/usr/share/kailos/live/` | — |
+| AC-4 | `packaging/tests/live-checks.bats` — facts matrix (BIOS, no network, version 3.9 and 5.0, disk mounted, boot, absent, not a `disk`) each stops before any prompt | — |
+| AC-5 | `packaging/tests/live-prompts.bats` — piped stdin, `lmsg` redefined: six screens in order (language, keyboard, disk, erase, encryption, passphrase), one id each, before the archinstall stub runs | — |
+| AC-6 | `packaging/tests/live-prompts.bats` — encryption off warns once, no `disk_encryption` in the configuration | — |
+| AC-7 | `packaging/tests/live-verify.bats` — crypt root passes, plain root, unmounted root, non-zero archinstall exit, missing marker, wrong `KEYMAP` fail; `lab/tests-iso/install.bats` case "root is on LUKS" (SPEC-0008) | — |
+| AC-8 | `packaging/tests/live-answers.bats` — a complete file runs the archinstall stub with `--silent --config --creds`, stdin closed; each missing or invalid field, `/dev/sda`, a nested or `..` path stop and name the field | — |
+| AC-9 | `packaging/tests/live-answers.bats` — `--dry-run` prints the golden JSON, no secret, no archinstall call, no file left | — |
+| AC-10 | `lab/tests-iso/install.bats` cases "boots with Limine on btrfs", "snapper has only the root config and no timeline timer", "a pacman transaction gets a pre and post snapshot"; `packaging/tests/live-config.bats` golden keys | — |
+| AC-11 | `packaging/tests/live-config.bats` — `microcode_for` fixtures, none in a VM; `lab/tests-iso/install.bats` case "zram0 is active" | — |
+| AC-12 | `lab/tests-iso/install.bats` case "kailos repository and key are trusted without TrustAll" (`pacman-conf --repo kailos`, `pacman-key --list-keys` of the test fingerprint); `live-config.bats` — command text | — |
+| AC-13 | `packaging/tests/login-hook.bats` (SPEC-0010 plan); `lab/tests-iso/install.bats` case "prepared is root-owned and the installer starts at console login" (the console-login step of the SPEC-0008 scenario) | — |
+| AC-14 | `packaging/tests/live-secrets.bats` — canary passphrase and password absent from stdout, stderr, the golden output, `custom_commands`, every file under the temporary root and the creds directory after exit; shipped files hold no account or disk; `lab/tests-iso/install.bats` case "the canary passphrase is in no log or file of the installed system" (end-to-end batch of SPEC-0008) | — |
 
 ## SPEC-0010 — kailOS installer
 
 | Criterion | Verification | Tests |
 |---|---|---|
-| AC-1 | — | — |
-| AC-2 | — | — |
-| AC-3 | — | — |
-| AC-4 | — | — |
-| AC-5 | — | — |
-| AC-6 | — | — |
-| AC-7 | — | — |
-| AC-8 | — | — |
-| AC-9 | — | — |
-| AC-10 | — | — |
-| AC-11 | — | — |
-| AC-12 | — | — |
-| AC-13 | — | — |
-| AC-14 | — | — |
-| AC-15 | — | — |
+| AC-1 | `packaging/tests/installer-checks.bats` — ext4 root, no snapper config, no Limine each stop before a question with the message id | — |
+| AC-2 | `packaging/tests/installer-checks.bats` — uid 0, and a user with neither `sudo -n` nor `wheel`, stop; `--dry-run` never prompts for a password | — |
+| AC-3 | `packaging/tests/installer-checks.bats` — no `[kailos]`, unreachable server | — |
+| AC-4 | `packaging/tests/installer-checks.bats` — no marker, `installed` present; same with `--answers` and `--dry-run` | — |
+| AC-5 | `packaging/tests/installer-questions.bats` — one `choose` per question with default and help; `LANG=fr_FR.UTF-8` gives `fr` | — |
+| AC-6 | `packaging/tests/installer-questions.bats` — `theme` and `modules` never reach the gum stub, appear in the summary | — |
+| AC-7 | `packaging/tests/installer-summary.bats` — answers, kept values, packages and steps shown before any `sudo` stub call | — |
+| AC-8 | `packaging/tests/installer-run.bats` — confirm answered no: no `sudo` call, no state directory, home tree unchanged | — |
+| AC-9 | `packaging/tests/installer-run.bats` — complete answers run to the end with stdin closed; missing or invalid field stops and names it | — |
+| AC-10 | `packaging/tests/installer-run.bats` — `--dry-run` prints summary and step names, creates nothing, no `sudo` | — |
+| AC-11 | `packaging/tests/installer-run.bats` — stub log: `snapshot-before`, steps, `snapshot-after` in order, journal written; `lab/tests-iso/install.bats` (end-to-end batch) case "two snapper snapshots with the kailOS description" | — |
+| AC-12 | `packaging/tests/installer-resume.bats` — `packages` fails once, second run skips finished steps; `SIGINT` mid-step likewise | — |
+| AC-13 | `tests/ci/installer-rules.bats` — every `sudo` through `as_root`, allowlist only, no `/etc/sudoers.d` write; `packaging/tests/installer-run.bats` — sudoers listing unchanged by a run | — |
+| AC-14 | `crates/kailos/tests/config.rs` (get, absent, malformed with line number, `create-install` refuses an existing file); `packaging/tests/installer-config.bats` — present key skips its screen and is `kept`, a value outside `choices` is refused, the file is created at the end only when absent | — |
+| AC-15 | `packaging/tests/installer-run.bats` — assistant, server, phone add no package and print `install-summary-recorded-only`; `lab/tests-iso/install.bats` (end-to-end batch) case "package list after install equals the SPEC-0012 set" | — |
+| AC-16 | `packaging/tests/installer-checks.bats` — marker `encrypt = yes` with a non-`crypt` root stops before a question; `encrypt = no` with a plain root passes; a missing key, an unknown key and a malformed line each refuse (fail closed) | — |
 
 ## SPEC-0011 — Configuration linker
 
 | Criterion | Verification | Tests |
 |---|---|---|
-| AC-1 | — | — |
-| AC-2 | — | — |
-| AC-3 | — | — |
-| AC-4 | — | — |
-| AC-5 | — | — |
-| AC-6 | — | — |
-| AC-7 | — | — |
-| AC-8 | — | — |
-| AC-9 | — | — |
-| AC-10 | — | — |
-| AC-11 | — | — |
+| AC-1 | `crates/kailos/tests/link.rs::include_mode_orders_defaults_fragments_override_and_override_may_be_missing` | — |
+| AC-2 | `crates/kailos/tests/link.rs::generate_mode_concatenates_in_order_with_header` | — |
+| AC-3 | `crates/kailos/tests/link.rs::user_directory_and_kailos_toml_are_never_touched` (tree hash before/after every scenario) | — |
+| AC-4 | `crates/kailos/tests/link.rs::{foreign_file_is_skipped, user_modified_file_is_skipped, symlink_entry_is_skipped}` | — |
+| AC-5 | `crates/kailos/tests/link.rs::{adopt_moves_file_then_writes_kailos_file, adopt_refused_when_override_exists, adopt_refused_for_symlink, create_does_not_replace_a_file_that_appeared}` | — |
+| AC-6 | `crates/kailos/tests/link.rs::{second_run_writes_nothing, module_deactivation_updates_entry, override_change_updates_generated_file}` (inode and mtime compared) | — |
+| AC-7 | `crates/kailos/tests/link.rs::dry_run_lists_and_writes_nothing` | — |
+| AC-8 | `crates/kailos/tests/link.rs::{invalid_declaration_keeps_previous_file, unreadable_fragment_names_file_and_exit_1}`; unit `link/decl.rs::tests::rejects_unknown_keys_and_unsafe_paths` | — |
+| AC-9 | `crates/kailos/tests/link_cli.rs::json_reports_written_kept_skipped` (parsed with `serde_json`) | — |
+| AC-10 | unit `crates/kailos/src/link/mod.rs::tests::root_identity_refused_before_any_read` (injected identity); `crates/kailos/tests/link_cli.rs::exit_code_matches_uid` (3 as root, normal otherwise); `packaging/tests/kailos-link-root.bats` — "kailos link refuses as root and changes nothing" | — |
+| AC-11 | `crates/kailos/tests/link.rs::{dotdot_entry_refused, symlinked_dir_escape_refused, path_under_user_dir_refused, kailos_toml_target_refused, sibling_prefix_dir_not_confused}` | — |
 
 ## SPEC-0012 — Base desktop installed by the installer
 
 | Criterion | Verification | Tests |
 |---|---|---|
-| AC-1 | — | — |
-| AC-2 | — | — |
-| AC-3 | — | — |
-| AC-4 | — | — |
-| AC-5 | — | — |
-| AC-6 | — | — |
+| AC-1 | `packaging/tests/gpu.bats` — "amd, intel, nvidia-open and hybrid cases produce the expected packages and the summary names them" | — |
+| AC-2 | `packaging/tests/gpu.bats` — "virtio, vmware and no device add no GPU package and the summary says so" | — |
+| AC-3 | `packaging/tests/gpu.bats` — "every class `gpu_classify` can output has a row in gpu-cases.tsv, and every `gpu-<class>.list` file names a class and vice versa", the table runs without any hardware | — |
+| AC-4 | `packaging/tests/installer-run.bats` — a failing step leaves `systemctl enable greetd` uncalled, `finish` last and idempotent; `lab/tests-iso/install.bats` (end-to-end batch) case "greetd is enabled only after the install and shows its prompt" (`verifies: SPEC-0012/AC-4`) | — |
+| AC-5 | `lab/tests-iso/install.bats` (end-to-end batch) case "login at the greetd prompt opens a Hyprland session on the virtual display or the headless output" (`verifies: SPEC-0012/AC-5`, last steps of `lab/scenarios/install.toml`: `wait lab-hypr hyprctl version`, screenshot `not_uniform`, SPEC-0008 AC-7) | — |
+| AC-6 | `packaging/tests/session-packages.bats` — `session.list` equals the three names and each GPU name resolves in `core`, `extra` or `kailos`; `tests/ci/installer-rules.bats` — no `pacman -Sy` without `u` and no `--refresh` alone in `installer/`, with one exception allowed by exact match: the `pacman -Sy --noconfirm kailos-live` line of `installer/live/trust-block.sh` (SPEC-0009 plan, package `kailos-live` only); any other `-Sy`, including a changed line in that file, fails | — |
 
 ## Internal tests
 

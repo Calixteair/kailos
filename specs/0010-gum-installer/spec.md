@@ -1,12 +1,12 @@
 ---
 id: SPEC-0010
 title: kailOS installer
-status: approved
+status: planned
 tier: T2
 author: calixteair
 created: 2026-12-28
 updated: 2026-12-28
-adrs: [ADR-0012, ADR-0014, ADR-0015, ADR-0016, ADR-0031, ADR-0046, ADR-0086]
+adrs: [ADR-0012, ADR-0014, ADR-0015, ADR-0016, ADR-0031, ADR-0046, ADR-0086, ADR-0087]
 supersedes: null
 superseded_by: null
 ---
@@ -46,6 +46,7 @@ After archinstall, the kailOS installer asks the user what they want and install
 - **AC-13** — THE installer SHALL run as the user, use `sudo` only for the exact commands that need it, and leave no sudoers rule behind.
 - **AC-14** — WHERE `kailos.toml` exists, THE installer SHALL not ask the questions it answers, SHALL show its values in the summary as kept, and SHALL never write it; otherwise it SHALL create it at the end.
 - **AC-15** — WHERE the user picks an AI assistant, a server or a phone, THE installer SHALL record the answer, install nothing for it, and say it is not available yet.
+- **AC-16** — IF the marker of SPEC-0009 says encryption was chosen and the root is not on an encrypted device, THEN THE installer SHALL stop before the first question and say the disk is not encrypted.
 
 ## Open questions
 | # | Question | Answer |

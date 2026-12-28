@@ -1,12 +1,12 @@
 ---
 id: SPEC-0012
 title: Base desktop installed by the installer
-status: approved
+status: planned
 tier: T2
 author: calixteair
 created: 2026-12-28
 updated: 2026-12-28
-adrs: [ADR-0020, ADR-0029, ADR-0086]
+adrs: [ADR-0020, ADR-0029, ADR-0086, ADR-0087]
 supersedes: null
 superseded_by: null
 ---
