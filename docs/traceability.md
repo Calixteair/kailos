@@ -174,6 +174,7 @@ Each criterion of each spec, its verification (from the plan) and the tests that
 | AC-13 | — | — |
 | AC-14 | — | — |
 | AC-15 | — | — |
+| AC-16 | — | — |
 
 ## SPEC-0011 — Configuration linker
 

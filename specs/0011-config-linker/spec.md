@@ -1,7 +1,7 @@
 ---
 id: SPEC-0011
 title: Configuration linker
-status: approved
+status: planned
 tier: T2
 author: calixteair
 created: 2026-12-28
