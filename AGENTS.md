@@ -32,7 +32,7 @@ These rules apply to every AI tool (Claude Code, OpenCode, Codex, Cursor…) and
 
 ## 3. Licensing
 - **C-21** kailOS is **MIT OR Apache-2.0**.
-- **C-22** **Never copy GPL or AGPL code** (e.g. end-4, Caelestia, HyDE, ML4W, JaKooLit) into this repository, including config files. Reading them for ideas is fine; reimplement from scratch.
+- **C-22** **Never copy GPL or AGPL code** (e.g. end-4, Caelestia, HyDE, ML4W, JaKooLit, Arke) into this repository, including config files. Reading them for ideas is fine; reimplement from scratch.
 - **C-23** A customised GPL program lives in its own fork / patch set under its own licence and is installed as a separate program by a module.
 - **C-24** Every new dependency must pass `cargo-deny` (licences, advisories, duplicates). Prefer few, well-maintained crates.
 
@@ -102,3 +102,4 @@ Skill files: `.claude/skills/spec/`, `clarify/`, `plan/`, `tasks/`, `implement/`
 | 2026-12-22 | §1b: spec path fixed to `specs/NNNN-slug/`, `docs/process/` linked, `just spec-check` also runs in `just ci-local`; new section 11 describing the method steps | the path did not match the repository; other AI tools need the steps (SPEC-0002) |
 | 2026-12-28 | §9: the maintainer may delegate the merge and the `spec-approved` label to an agent in writing (C-46, C-49); push to `main`, tags and releases stay maintainer actions | autonomous work on the maintainer's request; delegated merges require green CI and two independent agent reviews (ADR-0084) |
 | 2026-12-28 | §3: C-22 example list trimmed to well-known public GPL projects | an example that is not a verifiable public project helps no reader |
+| 2026-12-28 | §3: C-22 example restored (Arke, AGPL-3.0, github.com/Koimsurai/Arke) | the previous amendment removed it by mistake: it is a public AGPL project |
