@@ -17,7 +17,7 @@ Pre-alpha (phase P1). Nothing is installable yet. Work is driven by specificatio
 Not available yet. kailOS will ship as signed pacman packages.
 
 ## Contributing
-Read [`AGENTS.md`](AGENTS.md) first: it holds the rules for every contributor, human or AI. Features start from an approved specification in `specs/`; the method (tiers, gates, labels) is in [`docs/process/README.md`](docs/process/README.md), and every pull request fills in the [pull request template](.github/pull_request_template.md). The architecture is described in [`docs/architecture/README.md`](docs/architecture/README.md).
+Read [`AGENTS.md`](AGENTS.md) first: it holds the rules for every contributor, human or AI. Features start from an approved specification in `specs/`; the method (tiers, gates, labels) is in [`docs/process/README.md`](docs/process/README.md), and every pull request fills in the [pull request template](.github/pull_request_template.md). See also [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) and, to report a vulnerability, [`SECURITY.md`](SECURITY.md). The architecture is described in [`docs/architecture/README.md`](docs/architecture/README.md).
 
 Prerequisites: `git`, `just` and `podman`. Every check runs in the `kailos-dev` Arch image through rootless podman.
 

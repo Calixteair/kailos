@@ -27,7 +27,7 @@ Shared contract (all batches):
 - `event.json` (written by `pr-gates.yml`, read by `check --pr`): `{"number": 5, "body": "…", "labels": ["spec-approved"], "label_events": [{"event": "labeled", "label": "spec-approved", "actor": "handle", "created_at": "2026-12-22T09:33:45Z"}]}`; `event` is `labeled` or `unlabeled`; `body` may be null.
 - Metrics data (written by `tools/fetch-pr-data.sh`, read by `metrics --data <dir>`): `<dir>/pulls.json`, an array of merged pull requests `{"number": 3, "body": "…", "merged_at": "…Z", "commits": [{"sha": "…", "date": "…Z"}], "reviews": [{"state": "CHANGES_REQUESTED"}], "failed_runs": 0}`.
 - Maintainers and labels are judged with `.github/MAINTAINERS` of the **base** revision, so a pull request cannot add its own author; the head version is used only when the base has none.
-- Core first (risk R13): `check` and `matrix` are done before the diff rules, PR rules and metrics.
+- Core first (the method tooling must not delay the first code): `check` and `matrix` are done before the diff rules, PR rules and metrics.
 
 ## Final checklist
 - [x] Every criterion verified by its command (`/verify`); AC-15 and AC-16 also on this pull request in GitHub Actions

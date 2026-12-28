@@ -58,5 +58,5 @@ kailOS ships as signed pacman packages from P1 (`/usr/bin`, `/usr/share/kailos`,
 | Q11 | Release key management: primary key location, CI subkey, expiry, revocation, and which key `kailos-keyring` ships (ADR needed)? | Offline primary key (encrypted media + copy, revocation certificate generated up front); signing-only subkey, 1-year expiry, stored in the protected GitHub `release` environment (maintainer approval, protected tags); `kailos-keyring` ships the primary public key; throwaway key and keyring for the test repository. ADR written with the plan (2026-12-18). |
 
 ## References
-- Scoping notes (private): decision of 2026-12-17 (system packages from P1), CI stage 4.
+- Decisions: system packages from P1 (ADR-0062), four-stage CI (ADR-0045); other scoping notes are not public (decisions in `docs/decisions/`).
 - Depends on: SPEC-0001 (workspace, CI).

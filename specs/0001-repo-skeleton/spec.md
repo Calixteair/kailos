@@ -30,7 +30,7 @@ kailOS has a complete scoping but no code, no build and no CI. Every later lot n
 - Method tooling, `docs/process/`, numbered principles of `AGENTS.md`, ADR migration: SPEC-0002.
 - Packages and signing: SPEC-0003.
 - VM install in `just ci-local` and in CI: lots 2 and 6.
-- Creating the private scoping repository, making the repository public: maintainer actions.
+- Making the repository public: a maintainer action.
 
 ## Acceptance criteria
 - **AC-1** — THE repository SHALL contain `LICENSE-MIT`, `LICENSE-APACHE`, `README.md`, `CHANGELOG.md` and the directories `core/`, `modules/`, `installer/`, `crates/`, `specs/`, `docs/`.
@@ -48,9 +48,9 @@ kailOS has a complete scoping but no code, no build and no CI. Every later lot n
 | # | Question | Answer |
 |---|---|---|
 | Q1 | The first draft (20 criteria) broke the one-page / ~10-files rule. Split? | Yes, into three specs: SPEC-0001 skeleton + CI, SPEC-0002 method tooling, SPEC-0003 packages (2026-12-17). |
-| Q2 | Internal scoping notes were in the first local commit. Rewrite history or start fresh? | History rewritten on 2026-12-17 before any push: the internal notes were removed from the first commit and are excluded locally. AC-8 to AC-10 keep it that way. |
+| Q2 | Internal notes were in the first local commit. Rewrite history or start fresh? | History rewritten on 2026-12-17 before any push: they were removed from the first commit and are excluded locally. AC-8 to AC-10 keep it that way. |
 | Q3 | Git hooks (AC-5, AC-9): `pre-commit` framework (Python, dev only) or plain git hooks installed by `just hooks`? | Plain Bash hooks in `.githooks/`, enabled by `just hooks` (`core.hooksPath`); no Python, no third-party binary; CI catches contributors who skip them (2026-12-18). |
 
 ## References
-- Scoping notes (private): lot 1 of phase P1, CI stages 1 and 2, technical defaults.
+- Scoping notes (not public; decisions in `docs/decisions/`): lot 1 of phase P1, CI stages 1 and 2 (ADR-0045), technical defaults.
 - Related specs: SPEC-0002, SPEC-0003.

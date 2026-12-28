@@ -79,8 +79,10 @@ pub fn create(repo: &Repo, slug: &str) -> Result<String> {
     let number = next_number(repo)?;
     let dir = format!("specs/{number:04}-{slug}");
     let id = format!("SPEC-{number:04}");
+    // A dedicated key, never `user.name`: a contributor's name must not land
+    // in a spec unless they chose to publish it as their handle.
     let author = repo
-        .git_config("user.name")
+        .git_config("kailos.handle")
         .filter(|n| header::is_handle(n));
     let files = filled_templates(repo, &id, author.as_deref())?;
     fs::create_dir(repo.path(&dir)).map_err(|e| {

@@ -11,7 +11,7 @@ supersedes: null
 # ADR-0001 — All checks run in one Arch development image with rootless podman
 
 ## Context and problem statement
-kailOS targets Arch Linux, but contributors (and the maintainer, for now) develop on other distributions. Format, lint, tests, shellcheck, licence and secret scans must give the same answer on every machine and in CI. Where do the checks run?
+kailOS targets Arch Linux, but contributors may develop on other distributions. Format, lint, tests, shellcheck, licence and secret scans must give the same answer on every machine and in CI. Where do the checks run?
 
 ## Decision drivers
 - One source of truth: the same tool versions locally and in CI.

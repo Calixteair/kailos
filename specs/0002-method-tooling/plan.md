@@ -16,7 +16,7 @@ updated: 2026-12-22
 | `kailos-spec check [--base <rev>] [--pr <event.json>] [--strict]` | every repository rule below; with `--base`, also the diff rules; with `--pr`, also the pull request rules | AC-1…AC-10, AC-15, AC-16 |
 | `kailos-spec matrix [--check]` | regenerates `docs/traceability.md`; `--check` fails if the committed file differs | AC-4, AC-11, AC-12 |
 | `kailos-spec metrics --data <dir>` | writes `docs/process/metrics.md` from pull request data fetched beforehand | AC-13 |
-| `kailos-spec new <slug>` | copies `specs/_template/` to the next free `specs/NNNN-<slug>/`, fills `id`, dates, `status: draft` | AC-10 |
+| `kailos-spec new <slug>` | copies `specs/_template/` to the next free `specs/NNNN-<slug>/`, fills `id`, dates, `status: draft`, and `author` from `git config kailos.handle` when set (amended 2026-12-28: never from `user.name`) | AC-10 |
 
 Output: one line per finding, `path:line: <rule>: message`, then a summary. Exit codes: 0 clean, 1 findings, 2 usage or I/O error. Messages are English only: a dev tool that is never shipped is not user-facing (see Q-E).
 
@@ -97,7 +97,7 @@ More than ten files, but one subject; the spec was approved with this size (its 
 | Project skills `/plan` or `/review` collide with built-in Claude Code commands | check at implementation; on collision, rename with a `kailos-` prefix through a spec amendment (AC-19 wording) |
 | EARS parser too strict or too lax for existing specs | the four existing specs are a fixture: `just spec-check` must pass on them before merge |
 | Drift rule noisy on refactors | `no-behaviour-change` label; warnings only locally |
-| Label event API needs scopes a fork token lacks | `issues: read` and `pull-requests: read` are granted to fork PR tokens on public repositories; verified on the first run while the repo is private |
+| Label event API needs scopes a fork token lacks | `issues: read` and `pull-requests: read` are granted to fork PR tokens on public repositories; verified on the first run while the repo is private (at the time, 2026-12) |
 | `jq` missing on a contributor machine | hook warns and allows; CI gates (AC-15, AC-16) still apply |
 | Generated files conflict between parallel PRs | regenerate with `just spec-matrix` after rebase; CI says so |
 

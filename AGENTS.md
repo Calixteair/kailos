@@ -68,10 +68,10 @@ These rules apply to every AI tool (Claude Code, OpenCode, Codex, Cursor…) and
 
 ## 9. Git workflow
 - **C-45** One branch per work item (`feat/…`, `fix/…`, `docs/…`), small focused PRs, **Conventional Commits**.
-- **C-46** **AI agents never merge, never push to `main`, never tag, never publish a release.** Those are maintainer actions.
+- **C-46** **AI agents never push to `main`, never tag, never publish a release.** They merge only when the maintainer has delegated it in writing, after green CI and two independent agent reviews; otherwise merging is a maintainer action.
 - **C-47** Commits and PRs written with an AI carry a `Co-Authored-By:` trailer naming the tool/model; the PR says what was AI-generated and what the human reviewed.
 - **C-48** Every user-visible change updates the docs, the changelog and any affected diagram in `docs/architecture/`.
-- **C-49** PRs reference their spec (PR template); the `spec-approved` label is set by the maintainer only.
+- **C-49** PRs reference their spec (PR template); the `spec-approved` label is set by the maintainer, or by an agent under the written delegation of C-46.
 
 ## 10. Working in parallel
 - **C-50** One work item = a disjoint set of files; one agent per file at a time.
@@ -100,3 +100,4 @@ Skill files: `.claude/skills/spec/`, `clarify/`, `plan/`, `tasks/`, `implement/`
 | 2026-12-22 | Principles of sections 1 to 10 numbered `C-n`, one per bullet; IDs are never renumbered and a new principle takes the next number | `kailos-spec` must detect a principle changed without an amendment (SPEC-0002) |
 | 2026-12-22 | §8: development tools that are never shipped (`kailos-spec`, `tools/`) are exempt from Fluent and speak English only | they are not user-facing; translating them has no reader (SPEC-0002) |
 | 2026-12-22 | §1b: spec path fixed to `specs/NNNN-slug/`, `docs/process/` linked, `just spec-check` also runs in `just ci-local`; new section 11 describing the method steps | the path did not match the repository; other AI tools need the steps (SPEC-0002) |
+| 2026-12-28 | §9: the maintainer may delegate the merge and the `spec-approved` label to an agent in writing (C-46, C-49); push to `main`, tags and releases stay maintainer actions | autonomous work on the maintainer's request; delegated merges require green CI and two independent agent reviews (ADR-0084) |
