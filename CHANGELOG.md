@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Package tests run in a VM when KVM is usable (`just package-test --lane vm|container`), with the container as fallback.
 - Scenario features: `[vm] display` and `run --no-display`, step `else`, `report`, `pull`, `check = "not_uniform"`, directories in `push`; versioned ready images with an 8 GiB root disk.
 - ADR-0009 to ADR-0083: the scoping decisions migrated to public ADRs (`scoping-migration: true`); `tools/triage-check.sh`, `just triage-check` and `just forbidden-scan`; an ADR may supersede several ADRs (`supersedes: [ADR-a, ADR-b]`).
+- `SECURITY.md`, `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md` for the public repository.
+
+### Changed
+- AGENTS.md amendment: the maintainer may delegate the merge and the `spec-approved` label to an agent in writing, under conditions (C-46, C-49, ADR-0084).
 
 ### Fixed
 - `just lab` and `just package-test` arguments were split again by the shell (`just lab exec vm -- sh -c 'a; b'` ran `b` on the host); `just` now passes them intact.

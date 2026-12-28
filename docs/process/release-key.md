@@ -157,11 +157,11 @@ Commit both files in a pull request. Then, on the online machine, in the reposit
    - `release tags: immutable`: restrict updates and deletions, **bypass list empty**, so nobody can move or delete a release tag;
    - `release tags: admins create`: restrict creations, bypass list holding only the **Repository admin** role, so only maintainers can create one.
 2. **Environment**: Settings, Environments, new environment named `release`.
-   - Required reviewers: the maintainer. GitHub offers required reviewers (and wait timers) on a private repository only with GitHub Enterprise: while the repository is private, the environment holds only the tag restriction below, and the secret is **not** uploaded until the reviewers rule is set (the repository goes public before the first release).
+   - Required reviewers: the maintainer. The repository is public, so GitHub offers this rule on the free plan. The secret of step 4 is uploaded **only after** this rule is active.
    - **Uncheck "Allow administrators to bypass configured protection rules"**: otherwise an administrator, or a stolen administrator token, publishes without the approval.
    - Deployment branches and tags: selected branches and tags, add the tag pattern `v*` (and nothing else).
 3. **Protection of `main`** (branch ruleset): pull request required, no force push, no deletion, no bypass. `release.yml` relies on it: the `build` job only checks that the tagged commit is an ancestor of `origin/main`, which proves something only if nobody can push anything to `main` unreviewed.
-4. **Secret**: in the `release` environment (not a repository secret), add `RELEASE_SIGNING_SUBKEY` with the content of `release-subkey.asc`. With the GitHub CLI, from the medium:
+4. **Secret** (only once the reviewers rule of step 2 is active): in the `release` environment (not a repository secret), add `RELEASE_SIGNING_SUBKEY` with the content of `release-subkey.asc`. With the GitHub CLI, from the medium:
 
 ```bash
 gh secret set RELEASE_SIGNING_SUBKEY --env release --repo Calixteair/kailos < /media/T/release-subkey.asc

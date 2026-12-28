@@ -1,6 +1,6 @@
 ---
 id: ADR-0055
-status: accepted
+status: superseded by ADR-0084
 date: 2026-12-17
 decision-makers: calixteair
 specs: []

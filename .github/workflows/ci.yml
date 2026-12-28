@@ -43,8 +43,9 @@ jobs:
       - name: Load or build kailos-dev image
         env:
           IMAGE_TAR: ${{ runner.temp }}/kailos-dev.tar
+          CACHE_HIT: ${{ steps.image-cache.outputs.cache-hit }}
         run: |
-          if [[ "${{ steps.image-cache.outputs.cache-hit }}" == true ]]; then
+          if [[ "$CACHE_HIT" == true ]]; then
             podman load --input "$IMAGE_TAR"
           else
             tools/dev/run.sh --build

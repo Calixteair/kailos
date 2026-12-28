@@ -62,5 +62,5 @@ The installer, the core and the modules change a whole system: they must never r
 | Q6 | Split the spec? | Yes: the bench here; Hyprland session and package tests in SPEC-0006, so the uncertain part does not block the rest (2026-12-22). |
 
 ## References
-- Scoping notes (private): VM bench research (2026-12-12), decision of 2026-12-17 (`kailos-lab` in Rust, in the workspace).
+- Decisions: `kailos-lab` in Rust, in the workspace (ADR-0040); other scoping notes are not public (decisions in `docs/decisions/`).
 - Related specs: SPEC-0001 (check image), SPEC-0006 (session and package tests).

@@ -9,7 +9,7 @@ updated: 2026-12-22
 ## Design
 
 ### One toolbox, everywhere
-The maintainer's machine runs Ubuntu until P3, while every check targets Arch (packages, pacman, shellcheck of Arch scripts). All checks therefore run in **one Arch-based development image**, `kailos-dev`, built from `tools/dev/Containerfile`:
+Contributors may develop on another distribution, while every check targets Arch (packages, pacman, shellcheck of Arch scripts). All checks therefore run in **one Arch-based development image**, `kailos-dev`, built from `tools/dev/Containerfile`:
 
 - `rustup` with the toolchain pinned in `rust-toolchain.toml` (stable at the start of P1, raised on purpose), `cargo-deny`, `shellcheck`, `bats`, `gitleaks`, `git`.
 - Locally, `just` runs each recipe inside the image with **rootless podman**, mounting the repository and two named volumes (cargo registry, `target/`) so incremental builds stay fast.
@@ -77,9 +77,9 @@ About 25 files, mostly short configuration; the code is in the hooks and two scr
 ## Risks
 | Risk | Mitigation |
 |---|---|
-| Ubuntu host lacks `just` and `podman` | one-time install by the maintainer (`apt install just podman`); documented in `CONTRIBUTING` section of the README |
+| Host lacks `just` and `podman` | one-time install through the distribution package manager; documented in the Contributing section of the README |
 | Container start slows the pre-commit hook | named volumes for cargo and `target/`; clippy only when Rust files are staged; measure, budget 10 s |
-| Private repository: limited CI minutes | cache the image layer and cargo; `mermaid` job only on `docs/**`; repository goes public at the end of lot 1 |
+| Private repository (at the time, 2026-12): limited CI minutes | cache the image layer and cargo; `mermaid` job only on `docs/**`; repository goes public at the end of lot 1 |
 | Rolling Arch image breaks a check overnight | image rebuilt weekly and on `tools/dev/**` change; toolchain pinned by `rust-toolchain.toml` |
 | `gitleaks` false positives on fixtures | fixtures listed in `.gitleaks.toml` allowlist, nothing else |
 | Architecture translation leaks private context | pre-push forbidden list + gitleaks + maintainer review in the PR |

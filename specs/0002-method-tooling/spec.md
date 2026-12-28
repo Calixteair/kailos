@@ -26,7 +26,7 @@ The project's method (specs with EARS criteria, approval gates, ADRs, traceabili
 - In: public process guide `docs/process/` (English); principles of `AGENTS.md` numbered `C-1…` with an amendment log.
 
 ## Out of scope
-- Token and post-merge-defect metrics: a later spec (risk R13).
+- Token and post-merge-defect metrics: a later spec (risk: method tooling delaying the first code).
 - Publishing specs on the project site: P4.
 - Migrating scoping decisions to ADRs: SPEC-0004.
 
@@ -58,11 +58,11 @@ The project's method (specs with EARS criteria, approval gates, ADRs, traceabili
 | Q3 | ADR path: one file per ADR or a single `docs/decisions.md`? | One MADR file per ADR, `docs/decisions/NNNN-title.md`; the scoping texts that said `docs/decisions.md` are fixed (2026-12-17). |
 | Q4 | How does the agent hook find the spec of a branch? | From the branch name (`feat/0007-kailos-watch` → SPEC-0007), locally, no network; branches without a number count as T0/T1 (2026-12-17). |
 | Q5 | How to detect a behaviour change without a spec change? | Files listed in an implemented spec's `plan.md` changed without that spec, unless the maintainer sets `no-behaviour-change` (2026-12-17); refined on 2026-12-18: a newer spec listing the file also counts (AC-8). |
-| Q6 | How much of `kailos-spec metrics` in lot 1? | Minimal: duration and correction loops from git / PR data; tokens and post-merge defects in a later spec (2026-12-17, risk R13). |
+| Q6 | How much of `kailos-spec metrics` in lot 1? | Minimal: duration and correction loops from git / PR data; tokens and post-merge defects in a later spec (2026-12-17; the tooling must not delay the first code). |
 | Q7 | Traceability granularity (AC-3): every test function cites a criterion, or every test module / file? | Every test function cites a criterion, or `internal` with a reason; `internal` tests are counted apart in the matrix (AC-4) (2026-12-18). |
 | Q8 | 20 criteria and ~60 ADR files exceed the ~10-files rule: move the ADR migration to its own spec? | Yes: SPEC-0004 (2026-12-18). |
 | Q9 | How are scoping decisions triaged public / private before migration (the list itself is private)? | Moved to SPEC-0004: private triage list validated line by line by the maintainer; mixed decisions get a generic public wording (2026-12-18). |
 
 ## References
-- Scoping notes (private): development method, SDD decision (2026-12-17), risk R13 (method tooling delaying the first code).
+- Scoping notes (not public; decisions in `docs/decisions/`): development method (ADR-0060), the risk of method tooling delaying the first code.
 - Depends on: SPEC-0001 (workspace, `justfile`, CI).

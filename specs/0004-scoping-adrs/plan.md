@@ -37,7 +37,7 @@ After the merge, the private decision log gets a header line: frozen on the merg
 ## Files touched
 | Path | Change | Notes |
 |---|---|---|
-| `docs/decisions/NNNN-*.md` | new | one per approved `P`/`G` row (80 expected) |
+| `docs/decisions/NNNN-*.md` | new | one per approved `P`/`G` row (75 written; five approved rows point to ADRs published earlier) |
 | `tools/triage-check.sh` | new | |
 | `crates/kailos-spec/src/adr.rs`, `docs/decisions/_template.md` | edit | `supersedes` accepts a list (amended 2026-12-28: one decision replaces two earlier ones) |
 | `docs/architecture/ci.md`, `docs/architecture/README.md` | edit | aligned with the migrated decisions (amended 2026-12-28) |

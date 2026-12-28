@@ -31,7 +31,7 @@ spec-check:
 spec-matrix:
     {{run}} cargo run -q -p kailos-spec -- matrix
 
-# Create a spec skeleton: just spec-new <slug>.
+# Create a spec skeleton: just spec-new <slug> (author from `git config kailos.handle`, else a placeholder).
 spec-new slug:
     {{run}} cargo run -q -p kailos-spec -- new {{quote(slug)}}
 

@@ -45,5 +45,5 @@ The VM bench (SPEC-0005) proves that a clean Arch VM can be driven and observed,
 | Q2 | Keep the container lane for package tests? | Yes, for contributors without KVM and for pull requests until the VM job of lot 6 (AC-6) (2026-12-22, from SPEC-0005 Q3). |
 
 ## References
-- Scoping notes (private): VM bench research (2026-12-12), display options without a GPU.
+- Scoping notes (not public; decisions in `docs/decisions/`): VM bench research (2026-12-12), display options without a GPU.
 - Depends on: SPEC-0003 (package tests), SPEC-0005 (VM bench).

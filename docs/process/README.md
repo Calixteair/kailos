@@ -43,7 +43,7 @@ Three gates, all decided by a maintainer. Agents never pass a gate for them.
 | 2 | How: is the plan right? | merging the plan, `status: planned` |
 | 3 | Merge: is the work done and checked? | merging the pull request |
 
-Agents never merge, never push to `main` and never set `spec-approved`.
+Agents never push to `main`, never tag and never publish a release. They merge and set `spec-approved` only under a written delegation from the maintainer, after green CI and two independent agent reviews (C-46, C-49, ADR-0084).
 
 ## Spec lifecycle
 `draft` → `clarified` → `approved` → `planned` → `implemented` → `superseded`

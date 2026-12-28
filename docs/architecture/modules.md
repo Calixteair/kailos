@@ -15,7 +15,7 @@ flowchart LR
 - Everyone installs the main repository; each user may add sources.
 - A private source is visible only to whoever has git access to it; no secret lives in a repository.
 - All sources use **the same format**, so one template and one verification apply everywhere.
-- The public repository is also a Claude Code plugin marketplace.
+- The public repository will also be a Claude Code plugin marketplace (planned).
 
 ## Module format
 A module in the repository is a few kilobytes of text; packages are downloaded **only when it is activated**.
