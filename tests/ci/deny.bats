@@ -1,6 +1,14 @@
 #!/usr/bin/env bats
-# SPEC-0001 AC-4: deny.toml is operative. Real cargo-deny, licences only, so it
-# works offline (path dependencies only).
+# SPEC-0001 AC-4: deny.toml is operative. Real cargo-deny, licences only, run
+# offline once the locked registry crates are fetched (setup_file).
+
+setup_file() {
+    load ../test_helper
+    require_container
+    # cargo-deny needs every locked crate, other targets included (cargo build
+    # only fetches the host's), so fetch them once before the offline runs.
+    (cd "$REPO_ROOT" && cargo fetch --locked >/dev/null 2>&1) || true
+}
 
 setup() {
     load ../test_helper
